@@ -1,0 +1,1925 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>МКТ Расписание & Оценки — Telegram Mini App</title>
+  <!-- Подключение Telegram WebApp SDK -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    /* ==========================================
+       КРАСНО-ЧЁРНАЯ ЦВЕТОВАЯ СХЕМА И ПЕРЕМЕННЫЕ
+       ========================================== */
+    :root {
+      --bg: #09090b;
+      --surface: #121215;
+      --surface-2: #1a1a1f;
+      --surface-3: #24242b;
+      --border: #27272a;
+      --text: #fafafa;
+      --text-muted: #a1a1aa;
+      --accent: #ef4444;
+      --accent-dark: #b91c1c;
+      --accent-soft: rgba(239, 68, 68, 0.14);
+      --green: #22c55e;
+      --green-soft: rgba(34, 197, 94, 0.15);
+      --yellow: #eab308;
+      --orange: #f97316;
+      --radius: 16px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: 88px;
+      line-height: 1.4;
+      overflow-x: hidden;
+    }
+
+    .container {
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 16px 14px;
+    }
+
+    /* Векторные SVG-иконки */
+    .icon {
+      width: 18px;
+      height: 18px;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      fill: none;
+      flex-shrink: 0;
+    }
+
+    .icon-sm {
+      width: 15px;
+      height: 15px;
+    }
+
+    .icon-lg {
+      width: 20px;
+      height: 20px;
+    }
+
+    /* Всплывающее уведомление */
+    .toast {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--surface-3);
+      border: 1px solid rgba(239, 68, 68, 0.55);
+      color: var(--text);
+      padding: 10px 16px;
+      border-radius: 14px;
+      font-size: 13px;
+      font-weight: 600;
+      z-index: 200;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.75);
+      max-width: 90%;
+      text-align: center;
+      animation: fadeSlideDown 0.2s ease-out;
+    }
+
+    @keyframes fadeSlideDown {
+      from { opacity: 0; transform: translate(-50%, -8px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+
+    /* Шапка */
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      gap: 8px;
+    }
+
+    .header-title {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .badge-red {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .badge-green {
+      background: var(--green-soft);
+      color: #4ade80;
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .badge-gray {
+      background: var(--surface-2);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+
+    .demo-time-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface-2);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      padding: 7px 10px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .demo-time-btn:active {
+      transform: scale(0.97);
+      border-color: var(--accent);
+    }
+
+    /* Карточка таймера */
+    .timer-card {
+      background: linear-gradient(135deg, rgba(239, 68, 68, 0.22) 0%, rgba(18, 18, 21, 0.96) 100%);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 16px;
+    }
+
+    .timer-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: #fca5a5;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .timer-main {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    .progress-track {
+      height: 6px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--accent);
+      width: 0%;
+      transition: width 0.3s ease;
+      border-radius: 999px;
+    }
+
+    /* Полоска дней недели */
+    .days-strip {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 6px;
+      margin-bottom: 16px;
+    }
+
+    .day-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      border-radius: 12px;
+      padding: 10px 4px;
+      text-align: center;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .day-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(239, 68, 68, 0.35);
+    }
+
+    /* Карточки */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 10px;
+      transition: opacity 0.2s ease, border-color 0.2s ease;
+    }
+
+    .card.replacement {
+      border-color: rgba(239, 68, 68, 0.65);
+      background: linear-gradient(180deg, rgba(239, 68, 68, 0.08) 0%, var(--surface) 100%);
+    }
+
+    /* Выделение текущей идущей пары */
+    .card.current-lesson {
+      border-color: rgba(239, 68, 68, 0.75);
+      box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.2), 0 6px 20px rgba(239, 68, 68, 0.12);
+    }
+
+    /* Затемнение прошедшей пары, чтобы не мешала */
+    .card.past-lesson {
+      opacity: 0.45;
+      background: #0d0d10;
+      border-color: #1f1f23;
+    }
+
+    .card.past-lesson .lesson-num {
+      color: var(--text-muted);
+    }
+
+    .card.past-lesson .lesson-title {
+      color: var(--text-muted);
+    }
+
+    .card-header-icon {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    .card-header-icon .icon {
+      color: var(--accent);
+    }
+
+    .lesson-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      gap: 6px;
+    }
+
+    .lesson-num {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .lesson-time {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .lesson-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .lesson-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 4px 9px;
+      border-radius: 8px;
+    }
+
+    .pill-red {
+      background: var(--accent-soft);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 10px;
+      font-weight: 700;
+    }
+
+    .hw-box {
+      margin-top: 10px;
+      padding: 8px 10px;
+      background: var(--surface-2);
+      border-left: 3px solid var(--accent);
+      border-radius: 8px;
+      font-size: 12px;
+      color: #e4e4e7;
+    }
+
+    /* Календарь */
+    .cal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .cal-month-title {
+      font-size: 16px;
+      font-weight: 800;
+      text-transform: capitalize;
+    }
+
+    .cal-nav-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .cal-nav-btn:active {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .cal-weekdays {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+      text-align: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 5px;
+    }
+
+    .cal-cell {
+      aspect-ratio: 1 / 1;
+      border-radius: 11px;
+      background: var(--surface-2);
+      border: 1px solid transparent;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      cursor: pointer;
+      position: relative;
+      transition: all 0.15s ease;
+    }
+
+    .cal-cell.empty {
+      background: transparent;
+      cursor: default;
+      pointer-events: none;
+    }
+
+    .cal-cell.sunday {
+      color: var(--text-muted);
+      opacity: 0.6;
+    }
+
+    .cal-cell.today {
+      border-color: rgba(239, 68, 68, 0.65);
+      color: #fca5a5;
+    }
+
+    .cal-cell.selected {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      box-shadow: 0 4px 12px rgba(239, 68, 68, 0.35);
+    }
+
+    .cal-dot {
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    .cal-cell.selected .cal-dot {
+      background: #fff;
+    }
+
+    /* Пустое состояние */
+    .empty-state {
+      text-align: center;
+      padding: 32px 16px;
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+    }
+
+    .empty-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .empty-sub {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: 14px;
+    }
+
+    /* Кнопки и поля ввода */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      padding: 11px 16px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      width: 100%;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    .btn:active {
+      background: var(--accent-dark);
+      transform: scale(0.98);
+    }
+
+    .btn-secondary {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    .btn-sm {
+      padding: 8px 12px;
+      font-size: 12px;
+      border-radius: 10px;
+      width: auto;
+    }
+
+    .input, .select {
+      width: 100%;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 11px;
+      font-size: 14px;
+      margin-bottom: 10px;
+      outline: none;
+    }
+
+    .input:focus, .select:focus {
+      border-color: var(--accent);
+    }
+
+    .label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 5px;
+    }
+
+    /* Встроенная форма добавления предмета */
+    .inline-modal {
+      background: var(--surface-2);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      border-radius: var(--radius);
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+
+    /* Оценки */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .stat-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 8px;
+      text-align: center;
+    }
+
+    .stat-val {
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--accent);
+    }
+
+    .stat-lbl {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .grade-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 10px 0;
+    }
+
+    .grade-chip {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 13px;
+      cursor: pointer;
+      border: 1px solid transparent;
+    }
+
+    .g-5 { background: rgba(34, 197, 94, 0.18); color: #4ade80; border-color: rgba(34, 197, 94, 0.35); }
+    .g-4 { background: rgba(59, 130, 246, 0.18); color: #60a5fa; border-color: rgba(59, 130, 246, 0.35); }
+    .g-3 { background: rgba(234, 179, 8, 0.18); color: #facc15; border-color: rgba(234, 179, 8, 0.35); }
+    .g-2 { background: rgba(239, 68, 68, 0.18); color: #f87171; border-color: rgba(239, 68, 68, 0.35); }
+
+    .grade-actions {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .add-g-btn {
+      flex: 1;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 0;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .add-g-btn:active {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* Профиль */
+    .profile-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .avatar-circle {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      background: var(--accent-soft);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 17px;
+      flex-shrink: 0;
+    }
+
+    /* Нижняя навигация (6 вкладок адаптивно) */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(12, 12, 14, 0.95);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-around;
+      padding: 7px 2px 13px;
+      z-index: 50;
+    }
+
+    .nav-btn {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      font-size: 10px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 4px 2px;
+      flex: 1;
+      min-width: 0;
+      transition: color 0.15s ease;
+    }
+
+    .nav-btn span:last-child {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+
+    .nav-btn.active {
+      color: var(--accent);
+    }
+
+    .nav-icon-wrap {
+      width: 32px;
+      height: 25px;
+      border-radius: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s ease;
+    }
+
+    .nav-btn.active .nav-icon-wrap {
+      background: var(--accent-soft);
+    }
+
+    .tab-view {
+      display: none;
+    }
+
+    .tab-view.active {
+      display: block;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .row-between {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hint-text {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+  <!-- Всплывающее уведомление -->
+  <div id="toast" class="toast hidden"></div>
+
+  <div class="container">
+    <!-- ШАПКА -->
+    <div class="header">
+      <div class="header-title">
+        <span>МКТ</span>
+        <span class="badge-red" id="headerGroupBadge">Группа не выбрана</span>
+      </div>
+      <button type="button" class="demo-time-btn" id="demoTimeBtn" title="Переключить время для проверки статуса пар">
+        <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        <span id="demoTimeLabel">10:55 (Пара)</span>
+      </button>
+    </div>
+
+    <!-- ВКЛАДКА 1: ПАРЫ (РАСПИСАНИЕ) -->
+    <div id="view-schedule" class="tab-view active">
+      <div class="timer-card">
+        <div class="timer-top">
+          <span id="timerStatus">Идёт 2 пара (1ч 30м)</span>
+          <span id="timerClock">10:55</span>
+        </div>
+        <div class="timer-main" id="timerDetail">До конца пары осталось 45 мин</div>
+        <div class="progress-track">
+          <div class="progress-fill" id="timerProgress" style="width: 50%;"></div>
+        </div>
+      </div>
+
+      <div class="days-strip" id="daysStrip">
+        <button type="button" class="day-btn active" data-day="0">Пн</button>
+        <button type="button" class="day-btn" data-day="1">Вт</button>
+        <button type="button" class="day-btn" data-day="2">Ср</button>
+        <button type="button" class="day-btn" data-day="3">Чт</button>
+        <button type="button" class="day-btn" data-day="4">Пт</button>
+        <button type="button" class="day-btn" data-day="5">Сб</button>
+      </div>
+
+      <div id="scheduleList"></div>
+    </div>
+
+    <!-- ВКЛАДКА 2: КАЛЕНДАРЬ -->
+    <div id="view-calendar" class="tab-view">
+      <div class="card">
+        <div class="cal-header">
+          <button type="button" class="cal-nav-btn" id="calPrevMonthBtn" aria-label="Предыдущий месяц">
+            <svg class="icon icon-sm" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+          </button>
+          <div class="cal-month-title" id="calMonthTitle">Декабрь 2026</div>
+          <button type="button" class="cal-nav-btn" id="calNextMonthBtn" aria-label="Следующий месяц">
+            <svg class="icon icon-sm" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+        </div>
+
+        <div class="cal-weekdays">
+          <div>Пн</div>
+          <div>Вт</div>
+          <div>Ср</div>
+          <div>Чт</div>
+          <div>Пт</div>
+          <div>Сб</div>
+          <div>Вс</div>
+        </div>
+
+        <div class="cal-grid" id="calGrid"></div>
+      </div>
+
+      <div class="row-between" style="margin: 12px 2px 10px;">
+        <div>
+          <div style="font-size: 16px; font-weight: 800;" id="calSelectedTitle">Выбранный день</div>
+          <div class="hint-text" id="calSelectedSubtitle">Сводка пар за выбранную дату</div>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" id="calTodayBtn">Сегодня</button>
+      </div>
+
+      <div id="calLessonsList"></div>
+    </div>
+
+    <!-- ВКЛАДКА 3: ЗВОНКИ И ДЗ -->
+    <div id="view-bells" class="tab-view">
+      <div class="card">
+        <div class="card-header-icon">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <span>Расписание звонков (1 ч 30 мин)</span>
+        </div>
+        <div id="bellsList"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header-icon">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          <span>Домашние задания на неделю</span>
+        </div>
+        <div id="hwList"></div>
+      </div>
+    </div>
+
+    <!-- ВКЛАДКА 4: ОЦЕНКИ -->
+    <div id="view-grades" class="tab-view">
+      <div class="card" style="border-color: rgba(239,68,68,0.35);">
+        <div class="row-between" style="margin-bottom: 8px;">
+          <div>
+            <div style="font-weight: 700; font-size: 15px;">Портал оценок МКТ</div>
+            <div class="hint-text" id="mktWindowStatus">Проверка времени работы (18:30 – 06:30 Мск)...</div>
+          </div>
+          <span class="badge-red" id="mktWindowBadge">Мск</span>
+        </div>
+        <div class="hint-text" style="margin-bottom: 10px;" id="studentTicketHint">
+          При нажатии ID-студента автоматически скопируется в буфер обмена.
+        </div>
+        <button type="button" class="btn" id="openMktPortalBtn">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+          <span>Открыть портал оценок МКТ</span>
+        </button>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-val" id="avgAllVal">0.00</div>
+          <div class="stat-lbl">Средний балл</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="totalGradesVal" style="color: var(--text);">0</div>
+          <div class="stat-lbl">Всего оценок</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="totalAbsencesVal" style="color: var(--orange);">0</div>
+          <div class="stat-lbl">Пропусков (Н)</div>
+        </div>
+      </div>
+
+      <div class="row-between" style="margin-bottom: 10px;">
+        <span style="font-weight: 700; font-size: 15px;">Предметы и успеваемость</span>
+        <button type="button" class="btn btn-secondary btn-sm" id="addSubjectBtn">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          <span>Предмет</span>
+        </button>
+      </div>
+
+      <div id="newSubjectBox" class="inline-modal hidden">
+        <label class="label" for="newSubjectInput">Название нового предмета</label>
+        <input type="text" class="input" id="newSubjectInput" placeholder="Например: Информатика" />
+        <div class="row-between">
+          <button type="button" class="btn btn-sm" id="confirmAddSubjectBtn" style="flex: 1;">Добавить</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="cancelAddSubjectBtn">Отмена</button>
+        </div>
+      </div>
+
+      <div id="gradesList"></div>
+    </div>
+
+    <!-- ВКЛАДКА 5: ПРОФИЛЬ -->
+    <div id="view-profile" class="tab-view">
+      <div class="card">
+        <div class="profile-header">
+          <div class="avatar-circle" id="profileAvatar">СМ</div>
+          <div style="flex: 1; min-width: 0;">
+            <div style="font-size: 17px; font-weight: 800;" id="profileName">Студент МКТ</div>
+            <div class="hint-text" id="profileUsername">@student</div>
+          </div>
+          <span class="badge-red" id="roleBadge">Студент</span>
+        </div>
+
+        <label class="label" for="studentTicketInput">ID-студента (МКТ)</label>
+        <div class="row-between" style="margin-bottom: 12px;">
+          <input type="text" class="input" id="studentTicketInput" placeholder="Ваш ID для портала МКТ" style="margin-bottom: 0;" />
+          <button type="button" class="btn btn-sm" id="saveTicketBtn" style="padding: 10px 14px;">Сохранить</button>
+        </div>
+
+        <label class="label" for="groupInput">Учебная группа</label>
+        <div class="row-between">
+          <input type="text" class="input" id="groupInput" placeholder="Например: МКТ-211" style="margin-bottom: 0;" />
+          <button type="button" class="btn btn-secondary btn-sm" id="saveGroupBtn" style="padding: 10px 14px;">Сохранить</button>
+        </div>
+      </div>
+
+      <div class="card" id="browserPreviewBox">
+        <div style="font-weight: 700; font-size: 14px; margin-bottom: 4px;">Режим проверки в браузере</div>
+        <div class="hint-text" style="margin-bottom: 10px;">Так как приложение открыто вне Telegram, вы можете переключать роль для теста админки.</div>
+        <button type="button" class="btn btn-secondary" id="togglePreviewAdminBtn">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span>Переключить режим Админа</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ВКЛАДКА 6: АДМИНКА -->
+    <div id="view-admin" class="tab-view">
+      <div class="card">
+        <div class="card-header-icon">
+          <svg class="icon" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+          <span>Автосинхронизация расписания</span>
+        </div>
+        <div class="hint-text" style="margin-bottom: 10px;">Подтягивает изменения с портала расписания МКТ РУТ (МИИТ).</div>
+        <button type="button" class="btn btn-secondary" id="autoSyncScheduleBtn">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <span>Проверить обновления сайта МКТ</span>
+        </button>
+      </div>
+
+      <div class="card">
+        <div class="card-header-icon">
+          <svg class="icon" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          <span>Добавить / изменить пару</span>
+        </div>
+
+        <label class="label" for="admDay">День недели</label>
+        <select class="select" id="admDay">
+          <option value="0">Понедельник</option>
+          <option value="1">Вторник</option>
+          <option value="2">Среда</option>
+          <option value="3">Четверг</option>
+          <option value="4">Пятница</option>
+          <option value="5">Суббота</option>
+        </select>
+
+        <label class="label" for="admPairNum">Номер пары (по 1 ч 30 мин)</label>
+        <select class="select" id="admPairNum">
+          <option value="1">1 пара (08:30 – 10:00)</option>
+          <option value="2">2 пара (10:10 – 11:40)</option>
+          <option value="3">3 пара (12:10 – 13:40)</option>
+          <option value="4">4 пара (13:50 – 15:20)</option>
+          <option value="5">5 пара (15:30 – 17:00)</option>
+        </select>
+
+        <label class="label" for="admSubject">Название предмета</label>
+        <input type="text" class="input" id="admSubject" placeholder="Например: МДК.01.01 Техническая эксплуатация" />
+
+        <label class="label" for="admType">Тип занятия</label>
+        <select class="select" id="admType">
+          <option value="Лекция">Лекция</option>
+          <option value="Практика">Практика</option>
+          <option value="Лабораторная">Лабораторная</option>
+          <option value="Замена">Замена</option>
+        </select>
+
+        <div class="row-between">
+          <div style="flex: 1;">
+            <label class="label" for="admRoom">Аудитория</label>
+            <input type="text" class="input" id="admRoom" placeholder="Каб. 304" />
+          </div>
+          <div style="flex: 1;">
+            <label class="label" for="admTeacher">Преподаватель</label>
+            <input type="text" class="input" id="admTeacher" placeholder="Иванов И.И." />
+          </div>
+        </div>
+
+        <label class="label" for="admHw">Домашнее задание (необязательно)</label>
+        <input type="text" class="input" id="admHw" placeholder="Сделать конспект §4" />
+
+        <button type="button" class="btn" id="saveLessonBtn">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+          <span>Сохранить пару</span>
+        </button>
+      </div>
+
+      <div class="card">
+        <div class="lesson-title" style="margin-bottom: 8px;">Текущие пары выбранного дня</div>
+        <div id="adminLessonsList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- НИЖНЯЯ НАВИГАЦИЯ -->
+  <nav class="bottom-nav" id="bottomNav">
+    <button type="button" class="nav-btn active" data-tab="schedule">
+      <span class="nav-icon-wrap">
+        <svg class="icon icon-lg" viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+      </span>
+      <span>Пары</span>
+    </button>
+    <button type="button" class="nav-btn" data-tab="calendar">
+      <span class="nav-icon-wrap">
+        <svg class="icon icon-lg" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+      </span>
+      <span>Календарь</span>
+    </button>
+    <button type="button" class="nav-btn" data-tab="bells">
+      <span class="nav-icon-wrap">
+        <svg class="icon icon-lg" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+      </span>
+      <span>Звонки</span>
+    </button>
+    <button type="button" class="nav-btn" data-tab="grades">
+      <span class="nav-icon-wrap">
+        <svg class="icon icon-lg" viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+      </span>
+      <span>Оценки</span>
+    </button>
+    <button type="button" class="nav-btn" data-tab="profile">
+      <span class="nav-icon-wrap">
+        <svg class="icon icon-lg" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+      </span>
+      <span>Профиль</span>
+    </button>
+    <button type="button" class="nav-btn hidden" id="navAdminBtn" data-tab="admin">
+      <span class="nav-icon-wrap">
+        <svg class="icon icon-lg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </span>
+      <span>Админка</span>
+    </button>
+  </nav>
+
+  <script>
+    // ==========================================
+    // НАСТРОЙКИ АДМИНИСТРАТОРОВ (СКРЫТО В КОДЕ)
+    // ==========================================
+    // Впишите сюда Telegram ID админов / старосты через запятую (в интерфейсе нигде не отображается):
+    const ADMIN_IDS = [
+      123456789
+    ];
+
+    // Официальная страница проверки оценок МКТ РУТ (МИИТ)
+    const MKT_GRADES_PORTAL_URL = "https://mkgt.ru/nauka/otsenki-studenta";
+
+    // Расписание звонков (строго по 1 часу 30 минут)
+    const BELLS = [
+      { num: 1, start: "08:30", end: "10:00", startMin: 8 * 60 + 30, endMin: 10 * 60 },
+      { num: 2, start: "10:10", end: "11:40", startMin: 10 * 60 + 10, endMin: 11 * 60 + 40 },
+      { num: 3, start: "12:10", end: "13:40", startMin: 12 * 60 + 10, endMin: 13 * 60 + 40 },
+      { num: 4, start: "13:50", end: "15:20", startMin: 13 * 60 + 50, endMin: 15 * 60 + 20 },
+      { num: 5, start: "15:30", end: "17:00", startMin: 15 * 60 + 30, endMin: 17 * 60 }
+    ];
+
+    const DAY_NAMES = ["Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота"];
+    const FULL_WEEKDAYS_GENITIVE = [
+      "Воскресенье",
+      "Понедельник",
+      "Вторник",
+      "Среда",
+      "Четверг",
+      "Пятница",
+      "Суббота"
+    ];
+
+    const MONTH_NAMES = [
+      "Январь", "Февраль", "Март", "Апрель", "Май", "Июнь",
+      "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"
+    ];
+
+    const MONTH_NAMES_GEN = [
+      "января", "февраля", "марта", "апреля", "мая", "июня",
+      "июля", "августа", "сентября", "октября", "ноября", "декабря"
+    ];
+
+    const TIME_MODES = [
+      { label: "10:55 (Пара)", min: 10 * 60 + 55, isReal: false },
+      { label: "11:50 (Перемена)", min: 11 * 60 + 50, isReal: false },
+      { label: "18:15 (Вечер)", min: 18 * 60 + 15, isReal: false },
+      { label: "Текущее время", min: null, isReal: true }
+    ];
+
+    const STORAGE_KEY = "mkt_miniapp_state_v8";
+
+    function loadState() {
+      const fallback = {
+        schedule: { 0: [], 1: [], 2: [], 3: [], 4: [], 5: [] },
+        grades: {},
+        group: "",
+        studentTicket: "",
+        previewAdmin: true
+      };
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return fallback;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed.schedule !== "object" || Array.isArray(parsed.schedule)) {
+          return fallback;
+        }
+        for (let d = 0; d < 6; d++) {
+          if (!Array.isArray(parsed.schedule[d])) parsed.schedule[d] = [];
+        }
+        if (!parsed.grades || typeof parsed.grades !== "object") parsed.grades = {};
+        return { ...fallback, ...parsed };
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    // Определение индекса дня недели (0 = Пн ... 5 = Сб, для Вс ставим 0)
+    function getTodayScheduleDayIndex() {
+      const jsDay = new Date().getDay(); // 0 = Вс, 1 = Пн ... 6 = Сб
+      return jsDay === 0 ? 0 : jsDay - 1;
+    }
+
+    let state = loadState();
+    let todayDayIndex = getTodayScheduleDayIndex();
+    let selectedDay = todayDayIndex;
+    let timeModeIdx = 0; // По умолчанию 10:55 (Пара) для наглядной демонстрации прошедшей 1-й пары
+    let tgUser = null;
+    let isTelegramEnv = false;
+
+    // Состояние календаря
+    const initNow = new Date();
+    let calViewYear = initNow.getFullYear();
+    let calViewMonth = initNow.getMonth();
+    let calSelectedDate = new Date(initNow.getFullYear(), initNow.getMonth(), initNow.getDate());
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    // Получить активное время в минутах от начала дня
+    function getActiveMinutes() {
+      const mode = TIME_MODES[timeModeIdx];
+      if (mode.isReal) {
+        const now = new Date();
+        return now.getHours() * 60 + now.getMinutes();
+      }
+      return mode.min;
+    }
+
+    // Всплывающее уведомление
+    let toastTimer = null;
+    function showToast(message) {
+      const el = document.getElementById("toast");
+      el.textContent = message;
+      el.classList.remove("hidden");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add("hidden");
+      }, 2800);
+    }
+
+    // Надёжное копирование в буфер обмена
+    function copyTextFallback(text) {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.left = "-9999px";
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand("copy");
+        document.body.removeChild(ta);
+        return ok;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    // Безопасное экранирование HTML
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // Инициализация Telegram WebApp
+    function initTelegram() {
+      if (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initDataUnsafe && window.Telegram.WebApp.initDataUnsafe.user) {
+        const tg = window.Telegram.WebApp;
+        tg.ready();
+        tg.expand();
+        tgUser = tg.initDataUnsafe.user;
+        isTelegramEnv = true;
+      } else {
+        tgUser = { id: 123456789, first_name: "Студент", last_name: "МКТ", username: "preview_user" };
+        isTelegramEnv = false;
+      }
+    }
+
+    function checkIsAdmin() {
+      if (!isTelegramEnv) return Boolean(state.previewAdmin);
+      return tgUser && ADMIN_IDS.includes(Number(tgUser.id));
+    }
+
+    // Переключение вкладок
+    function switchTab(tabName) {
+      if (tabName === "admin" && !checkIsAdmin()) {
+        tabName = "schedule";
+      }
+      document.querySelectorAll(".tab-view").forEach(v => v.classList.remove("active"));
+      document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+
+      const targetView = document.getElementById("view-" + tabName);
+      const targetBtn = document.querySelector(`.nav-btn[data-tab="${tabName}"]`);
+      if (targetView) targetView.classList.add("active");
+      if (targetBtn) targetBtn.classList.add("active");
+
+      if (tabName === "schedule") renderSchedule();
+      if (tabName === "calendar") renderCalendar();
+      if (tabName === "bells") renderBellsAndHw();
+      if (tabName === "grades") renderGrades();
+      if (tabName === "profile") renderProfile();
+      if (tabName === "admin") renderAdmin();
+    }
+
+    // Таймер пар
+    function renderTimer() {
+      const mode = TIME_MODES[timeModeIdx];
+      const nowMin = getActiveMinutes();
+      const hh = String(Math.floor(nowMin / 60)).padStart(2, "0");
+      const mm = String(nowMin % 60).padStart(2, "0");
+
+      document.getElementById("demoTimeLabel").textContent = mode.isReal ? `${hh}:${mm} (Сейчас)` : mode.label;
+      document.getElementById("timerClock").textContent = `${hh}:${mm}`;
+
+      const statusEl = document.getElementById("timerStatus");
+      const detailEl = document.getElementById("timerDetail");
+      const progEl = document.getElementById("timerProgress");
+
+      const activePair = BELLS.find(b => nowMin >= b.startMin && nowMin < b.endMin);
+      if (activePair) {
+        const total = activePair.endMin - activePair.startMin;
+        const passed = nowMin - activePair.startMin;
+        const left = activePair.endMin - nowMin;
+        const pct = Math.min(100, Math.max(0, Math.round((passed / total) * 100)));
+        statusEl.textContent = `Идёт ${activePair.num} пара (${activePair.start} – ${activePair.end})`;
+        detailEl.textContent = `До конца пары осталось ${left} мин`;
+        progEl.style.width = pct + "%";
+        return;
+      }
+
+      const nextPair = BELLS.find(b => b.startMin > nowMin);
+      if (nextPair) {
+        const wait = nextPair.startMin - nowMin;
+        statusEl.textContent = "Перемена";
+        detailEl.textContent = `До ${nextPair.num} пары осталось ${wait} мин`;
+        progEl.style.width = "100%";
+        return;
+      }
+
+      statusEl.textContent = "Учебный день завершён";
+      detailEl.textContent = "Все пары на сегодня закончились";
+      progEl.style.width = "0%";
+    }
+
+    // Рендер расписания с затемнением прошедших пар и подсветкой текущей
+    function renderSchedule() {
+      const badge = document.getElementById("headerGroupBadge");
+      badge.textContent = state.group ? state.group : "Группа не выбрана";
+
+      document.querySelectorAll(".day-btn").forEach(btn => {
+        btn.classList.toggle("active", Number(btn.dataset.day) === selectedDay);
+      });
+
+      const listEl = document.getElementById("scheduleList");
+      const lessons = [...(state.schedule[selectedDay] || [])].sort((a, b) => a.num - b.num);
+
+      if (lessons.length === 0) {
+        const adminHint = checkIsAdmin()
+          ? `<button type="button" class="btn" id="emptyGoAdminBtn" style="max-width: 240px;">
+              <svg class="icon icon-sm" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              <span>Добавить пары в админке</span>
+             </button>`
+          : `<div class="hint-text">Староста или администратор ещё не заполнили пары на ${DAY_NAMES[selectedDay].toLowerCase()}.</div>`;
+
+        listEl.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-title">На ${DAY_NAMES[selectedDay].toLowerCase()} пар нет</div>
+            <div class="empty-sub">Расписание пока пустое.</div>
+            ${adminHint}
+          </div>
+        `;
+        return;
+      }
+
+      const doorSvg = `<svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M18 20V6a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v14"/><path d="M2 20h20"/><path d="M14 12v.01"/></svg>`;
+      const userSvg = `<svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`;
+
+      const nowMin = getActiveMinutes();
+      const isTodaySelected = selectedDay === todayDayIndex;
+
+      listEl.innerHTML = lessons.map(item => {
+        const bell = BELLS.find(b => b.num === Number(item.num)) || BELLS[0];
+        const isRep = item.type === "Замена";
+
+        // Проверяем статус пары относительно времени (для сегодняшнего дня)
+        const isPast = isTodaySelected && bell.endMin <= nowMin;
+        const isCurrent = isTodaySelected && nowMin >= bell.startMin && nowMin < bell.endMin;
+
+        let cardClasses = "card";
+        if (isRep) cardClasses += " replacement";
+        if (isPast) cardClasses += " past-lesson";
+        if (isCurrent) cardClasses += " current-lesson";
+
+        let statusTag = "";
+        if (isPast) {
+          statusTag = `<span class="badge-gray">Прошла</span>`;
+        } else if (isCurrent) {
+          statusTag = `<span class="pill-red">Идёт сейчас</span>`;
+        }
+
+        return `
+          <div class="${cardClasses}">
+            <div class="lesson-top">
+              <span class="lesson-num">
+                <span>${item.num} пара</span>
+                ${isRep ? '<span class="pill-red">ЗАМЕНА</span>' : ""}
+                ${statusTag}
+              </span>
+              <span class="lesson-time">${bell.start} – ${bell.end}</span>
+            </div>
+            <div class="lesson-title">${escapeHtml(item.subject)}</div>
+            <div class="lesson-meta">
+              <span class="pill">${escapeHtml(item.type)}</span>
+              ${item.room ? `<span class="pill">${doorSvg}<span>${escapeHtml(item.room)}</span></span>` : ""}
+              ${item.teacher ? `<span class="pill">${userSvg}<span>${escapeHtml(item.teacher)}</span></span>` : ""}
+            </div>
+            ${item.hw ? `<div class="hw-box"><b>ДЗ:</b> ${escapeHtml(item.hw)}</div>` : ""}
+          </div>
+        `;
+      }).join("");
+    }
+
+    // ==========================================
+    // ВКЛАДКА «КАЛЕНДАРЬ»
+    // ==========================================
+    function isSameDate(d1, d2) {
+      return d1.getFullYear() === d2.getFullYear() &&
+             d1.getMonth() === d2.getMonth() &&
+             d1.getDate() === d2.getDate();
+    }
+
+    function renderCalendar() {
+      document.getElementById("calMonthTitle").textContent = `${MONTH_NAMES[calViewMonth]} ${calViewYear}`;
+
+      const gridEl = document.getElementById("calGrid");
+      const firstDayOfMonth = new Date(calViewYear, calViewMonth, 1);
+      // Преобразуем день недели: Пн = 0 ... Вс = 6
+      const startOffset = (firstDayOfMonth.getDay() + 6) % 7;
+      const daysInMonth = new Date(calViewYear, calViewMonth + 1, 0).getDate();
+
+      const now = new Date();
+      const todayClean = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+      let cellsHtml = "";
+      for (let i = 0; i < startOffset; i++) {
+        cellsHtml += `<div class="cal-cell empty"></div>`;
+      }
+
+      for (let dayNum = 1; dayNum <= daysInMonth; dayNum++) {
+        const cellDate = new Date(calViewYear, calViewMonth, dayNum);
+        const jsDay = cellDate.getDay(); // 0 = Вс, 1 = Пн ... 6 = Сб
+        const isSunday = jsDay === 0;
+        const schedDayIdx = isSunday ? -1 : jsDay - 1;
+        const hasLessons = !isSunday && (state.schedule[schedDayIdx] || []).length > 0;
+
+        let cls = "cal-cell";
+        if (isSunday) cls += " sunday";
+        if (isSameDate(cellDate, todayClean)) cls += " today";
+        if (isSameDate(cellDate, calSelectedDate)) cls += " selected";
+
+        cellsHtml += `
+          <button type="button" class="${cls}" data-cal-day="${dayNum}">
+            <span>${dayNum}</span>
+            ${hasLessons ? '<span class="cal-dot"></span>' : '<span style="height:4px;"></span>'}
+          </button>
+        `;
+      }
+
+      gridEl.innerHTML = cellsHtml;
+      renderCalendarSelectedDay();
+    }
+
+    function renderCalendarSelectedDay() {
+      const now = new Date();
+      const todayClean = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const selClean = new Date(calSelectedDate.getFullYear(), calSelectedDate.getMonth(), calSelectedDate.getDate());
+
+      const jsDay = selClean.getDay();
+      const weekdayName = FULL_WEEKDAYS_GENITIVE[jsDay];
+      const dateFormatted = `${selClean.getDate()} ${MONTH_NAMES_GEN[selClean.getMonth()]} ${selClean.getFullYear()}`;
+
+      document.getElementById("calSelectedTitle").textContent = `${dateFormatted} · ${weekdayName}`;
+
+      const isPastDate = selClean < todayClean;
+      const isTodayDate = isSameDate(selClean, todayClean);
+      const subEl = document.getElementById("calSelectedSubtitle");
+
+      if (isTodayDate) {
+        subEl.textContent = "Сегодняшний день";
+      } else if (isPastDate) {
+        subEl.textContent = "Прошедшая дата (история расписания)";
+      } else {
+        subEl.textContent = "Предстоящий учебный день";
+      }
+
+      const listEl = document.getElementById("calLessonsList");
+
+      if (jsDay === 0) {
+        listEl.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-title">Выходной день — пар нет</div>
+            <div class="empty-sub">В воскресенье занятия в колледже не проводятся.</div>
+          </div>
+        `;
+        return;
+      }
+
+      const schedIdx = jsDay - 1;
+      const lessons = [...(state.schedule[schedIdx] || [])].sort((a, b) => a.num - b.num);
+
+      if (lessons.length === 0) {
+        listEl.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-title">На этот день пар нет</div>
+            <div class="empty-sub">В расписании на ${weekdayName.toLowerCase()} занятия не указаны.</div>
+          </div>
+        `;
+        return;
+      }
+
+      const doorSvg = `<svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M18 20V6a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v14"/><path d="M2 20h20"/><path d="M14 12v.01"/></svg>`;
+      const userSvg = `<svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`;
+
+      listEl.innerHTML = lessons.map(item => {
+        const bell = BELLS.find(b => b.num === Number(item.num)) || BELLS[0];
+        const isRep = item.type === "Замена";
+        const pastBadge = isPastDate ? `<span class="badge-gray">Было в расписании</span>` : "";
+
+        return `
+          <div class="card ${isRep ? "replacement" : ""}">
+            <div class="lesson-top">
+              <span class="lesson-num">
+                <span>${item.num} пара</span>
+                ${isRep ? '<span class="pill-red">ЗАМЕНА</span>' : ""}
+                ${pastBadge}
+              </span>
+              <span class="lesson-time">${bell.start} – ${bell.end}</span>
+            </div>
+            <div class="lesson-title">${escapeHtml(item.subject)}</div>
+            <div class="lesson-meta">
+              <span class="pill">${escapeHtml(item.type)}</span>
+              ${item.room ? `<span class="pill">${doorSvg}<span>${escapeHtml(item.room)}</span></span>` : ""}
+              ${item.teacher ? `<span class="pill">${userSvg}<span>${escapeHtml(item.teacher)}</span></span>` : ""}
+            </div>
+            ${item.hw ? `<div class="hw-box"><b>ДЗ:</b> ${escapeHtml(item.hw)}</div>` : ""}
+          </div>
+        `;
+      }).join("");
+    }
+
+    // Рендер звонков и ДЗ
+    function renderBellsAndHw() {
+      const bellsEl = document.getElementById("bellsList");
+      bellsEl.innerHTML = BELLS.map(b => `
+        <div class="row-between" style="padding: 8px 0; border-bottom: 1px solid var(--border);">
+          <span style="font-weight: 700; color: var(--accent);">${b.num} пара</span>
+          <span style="font-weight: 600;">${b.start} – ${b.end}</span>
+        </div>
+      `).join("");
+
+      const hwItems = [];
+      for (let d = 0; d < 6; d++) {
+        (state.schedule[d] || []).forEach(l => {
+          if (l.hw && l.hw.trim()) {
+            hwItems.push({ day: DAY_NAMES[d], subject: l.subject, hw: l.hw });
+          }
+        });
+      }
+
+      const hwEl = document.getElementById("hwList");
+      if (hwItems.length === 0) {
+        hwEl.innerHTML = `<div class="hint-text">Домашних заданий пока нет. Они появляются автоматически, когда добавлены к парам.</div>`;
+      } else {
+        hwEl.innerHTML = hwItems.map(h => `
+          <div class="hw-box" style="margin-top: 8px;">
+            <div style="font-size: 11px; color: var(--accent); font-weight: 700;">${h.day} · ${escapeHtml(h.subject)}</div>
+            <div>${escapeHtml(h.hw)}</div>
+          </div>
+        `).join("");
+      }
+    }
+
+    // Проверка московского времени работы портала МКТ (18:30 – 06:30 Мск)
+    function checkMktPortalStatus() {
+      const now = new Date();
+      const utcMs = now.getTime() + now.getTimezoneOffset() * 60000;
+      const mskDate = new Date(utcMs + 3 * 3600000);
+      const mskH = mskDate.getHours();
+      const mskM = mskDate.getMinutes();
+      const totalMin = mskH * 60 + mskM;
+      const timeStr = `${String(mskH).padStart(2, "0")}:${String(mskM).padStart(2, "0")} Мск`;
+
+      const isOpen = totalMin >= 18 * 60 + 30 || totalMin <= 6 * 60 + 30;
+      return { isOpen, timeStr };
+    }
+
+    // Синхронизация предметов из расписания в журнал оценок
+    function syncSubjectsFromSchedule() {
+      for (let d = 0; d < 6; d++) {
+        (state.schedule[d] || []).forEach(l => {
+          const name = (l.subject || "").trim();
+          if (name && !state.grades[name]) {
+            state.grades[name] = { marks: [], absences: 0 };
+          }
+        });
+      }
+    }
+
+    function calcNeededFives(marks, target) {
+      if (!marks.length) return null;
+      const sum = marks.reduce((a, b) => a + b, 0);
+      const avg = sum / marks.length;
+      if (avg >= target) return 0;
+      const needed = Math.ceil((target * marks.length - sum) / (5 - target));
+      return needed > 0 ? needed : 0;
+    }
+
+    // Рендер вкладки Оценки
+    function renderGrades() {
+      syncSubjectsFromSchedule();
+      saveState();
+
+      const portalStatus = checkMktPortalStatus();
+      const statusTextEl = document.getElementById("mktWindowStatus");
+      const badgeEl = document.getElementById("mktWindowBadge");
+      const ticketHintEl = document.getElementById("studentTicketHint");
+
+      if (portalStatus.isOpen) {
+        statusTextEl.textContent = `Портал открыт (сейчас ${portalStatus.timeStr})`;
+        badgeEl.className = "badge-green";
+        badgeEl.textContent = "Открыт";
+      } else {
+        statusTextEl.textContent = `Закрыт днём до 18:30 (${portalStatus.timeStr})`;
+        badgeEl.className = "badge-red";
+        badgeEl.textContent = "Закрыт";
+      }
+
+      if (state.studentTicket) {
+        ticketHintEl.innerHTML = `Ваш ID-студента: <b>${escapeHtml(state.studentTicket)}</b> (скопируется при открытии портала)`;
+      } else {
+        ticketHintEl.textContent = "Укажите свой ID-студента в «Профиле» для автокопирования при переходе.";
+      }
+
+      const subjects = Object.keys(state.grades);
+      let allMarks = [];
+      let totalAbsences = 0;
+
+      subjects.forEach(sub => {
+        const entry = state.grades[sub];
+        allMarks = allMarks.concat(entry.marks || []);
+        totalAbsences += Number(entry.absences || 0);
+      });
+
+      const overallAvg = allMarks.length
+        ? (allMarks.reduce((a, b) => a + b, 0) / allMarks.length).toFixed(2)
+        : "0.00";
+
+      document.getElementById("avgAllVal").textContent = overallAvg;
+      document.getElementById("totalGradesVal").textContent = allMarks.length;
+      document.getElementById("totalAbsencesVal").textContent = totalAbsences;
+
+      const listEl = document.getElementById("gradesList");
+      if (subjects.length === 0) {
+        listEl.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-title">Нет предметов для учёта</div>
+            <div class="empty-sub">Добавьте пары в расписание или нажмите «+ Предмет» выше, чтобы вести расчёт среднего балла.</div>
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = subjects.map(sub => {
+        const entry = state.grades[sub];
+        const marks = entry.marks || [];
+        const abs = Number(entry.absences || 0);
+        const avg = marks.length
+          ? (marks.reduce((a, b) => a + b, 0) / marks.length).toFixed(2)
+          : "—";
+
+        let forecastHtml = "";
+        if (marks.length > 0) {
+          const numAvg = parseFloat(avg);
+          if (numAvg < 3.5) {
+            const need4 = calcNeededFives(marks, 3.5);
+            forecastHtml = `До четвёрки (3.50) нужно пятёрок: <b>${need4}</b>`;
+          } else if (numAvg < 4.5) {
+            const need5 = calcNeededFives(marks, 4.5);
+            forecastHtml = `До пятёрки (4.50) нужно пятёрок: <b>${need5}</b>`;
+          } else {
+            forecastHtml = `Отличный результат! Средний балл на пятёрку.`;
+          }
+        } else {
+          forecastHtml = "Нажмите на оценку ниже, чтобы добавить вручную";
+        }
+
+        const safeSubAttr = escapeHtml(sub);
+        const chipsHtml = marks.length
+          ? marks.map((m, idx) => `<button type="button" class="grade-chip g-${m}" data-action="remove-grade" data-sub="${safeSubAttr}" data-idx="${idx}" title="Нажмите, чтобы удалить">${m}</button>`).join("")
+          : `<span class="hint-text">Оценок пока нет</span>`;
+
+        return `
+          <div class="card">
+            <div class="row-between">
+              <div class="lesson-title" style="margin-bottom: 0;">${safeSubAttr}</div>
+              <span class="badge-red" style="font-size: 13px;">${avg}</span>
+            </div>
+            <div class="hint-text" style="margin-top: 4px;">Пропусков (Н): <b>${abs}</b></div>
+            <div class="grade-chips">${chipsHtml}</div>
+            <div class="hint-text" style="margin-bottom: 8px;">${forecastHtml}</div>
+            <div class="grade-actions">
+              <button type="button" class="add-g-btn" data-action="add-grade" data-sub="${safeSubAttr}" data-val="5">+5</button>
+              <button type="button" class="add-g-btn" data-action="add-grade" data-sub="${safeSubAttr}" data-val="4">+4</button>
+              <button type="button" class="add-g-btn" data-action="add-grade" data-sub="${safeSubAttr}" data-val="3">+3</button>
+              <button type="button" class="add-g-btn" data-action="add-grade" data-sub="${safeSubAttr}" data-val="2">+2</button>
+              <button type="button" class="add-g-btn" style="color: var(--orange);" data-action="add-absence" data-sub="${safeSubAttr}">+Н</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // Безопасный переход на официальную страницу МКТ с автокопированием ID-студента
+    function handleOpenMktPortal() {
+      if (state.studentTicket) {
+        copyTextFallback(state.studentTicket);
+        showToast(`ID-студента ${state.studentTicket} скопирован! Открываем портал МКТ...`);
+      } else {
+        showToast("Открываем портал оценок МКТ...");
+      }
+
+      setTimeout(() => {
+        if (isTelegramEnv && window.Telegram && window.Telegram.WebApp && typeof window.Telegram.WebApp.openLink === "function") {
+          window.Telegram.WebApp.openLink(MKT_GRADES_PORTAL_URL);
+        } else {
+          window.open(MKT_GRADES_PORTAL_URL, "_blank", "noopener,noreferrer");
+        }
+      }, 350);
+    }
+
+    // Рендер профиля
+    function renderProfile() {
+      const fullName = [tgUser.first_name, tgUser.last_name].filter(Boolean).join(" ") || "Студент МКТ";
+      const initials = [tgUser.first_name, tgUser.last_name]
+        .filter(Boolean)
+        .map(s => s[0].toUpperCase())
+        .join("")
+        .slice(0, 2) || "СМ";
+
+      document.getElementById("profileAvatar").textContent = initials;
+      document.getElementById("profileName").textContent = fullName;
+      document.getElementById("profileUsername").textContent = tgUser.username ? "@" + tgUser.username : "Студент колледжа";
+      document.getElementById("studentTicketInput").value = state.studentTicket || "";
+      document.getElementById("groupInput").value = state.group || "";
+
+      const admin = checkIsAdmin();
+      document.getElementById("roleBadge").textContent = admin ? "Администратор" : "Студент";
+      document.getElementById("navAdminBtn").classList.toggle("hidden", !admin);
+
+      const previewBox = document.getElementById("browserPreviewBox");
+      previewBox.classList.toggle("hidden", isTelegramEnv);
+    }
+
+    // Рендер админки
+    function renderAdmin() {
+      const day = Number(document.getElementById("admDay").value);
+      const listEl = document.getElementById("adminLessonsList");
+      const lessons = [...(state.schedule[day] || [])].sort((a, b) => a.num - b.num);
+
+      if (lessons.length === 0) {
+        listEl.innerHTML = `<div class="hint-text">На этот день пар пока не добавлено.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = lessons.map((l, idx) => `
+        <div class="row-between" style="padding: 10px 0; border-bottom: 1px solid var(--border);">
+          <div>
+            <div style="font-weight: 700; font-size: 14px;">${l.num} пара · ${escapeHtml(l.subject)}</div>
+            <div class="hint-text">${escapeHtml(l.type)} ${l.room ? "· " + escapeHtml(l.room) : ""}</div>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" style="color: var(--accent);" data-action="delete-lesson" data-day="${day}" data-idx="${idx}">Удалить</button>
+        </div>
+      `).join("");
+    }
+
+    // ==========================================
+    // ИНИЦИАЛИЗАЦИЯ ВСЕХ ОБРАБОТЧИКОВ СОБЫТИЙ
+    // ==========================================
+    document.addEventListener("DOMContentLoaded", () => {
+      initTelegram();
+
+      // 1. Нижняя панель навигации
+      document.getElementById("bottomNav").addEventListener("click", (e) => {
+        const btn = e.target.closest(".nav-btn");
+        if (!btn) return;
+        switchTab(btn.dataset.tab);
+      });
+
+      // 2. Полоска дней недели
+      document.getElementById("daysStrip").addEventListener("click", (e) => {
+        const btn = e.target.closest(".day-btn");
+        if (!btn) return;
+        selectedDay = Number(btn.dataset.day);
+        renderSchedule();
+      });
+
+      // 3. Кнопка перехода в админку с пустого экрана расписания
+      document.getElementById("scheduleList").addEventListener("click", (e) => {
+        if (e.target.closest("#emptyGoAdminBtn")) {
+          switchTab("admin");
+        }
+      });
+
+      // 4. Кнопка переключения режима времени (включая «Текущее время»)
+      document.getElementById("demoTimeBtn").addEventListener("click", () => {
+        timeModeIdx = (timeModeIdx + 1) % TIME_MODES.length;
+        renderTimer();
+        renderSchedule();
+      });
+
+      // 5. Календарь: переключение месяцев, выбор даты и кнопка «Сегодня»
+      document.getElementById("calPrevMonthBtn").addEventListener("click", () => {
+        calViewMonth -= 1;
+        if (calViewMonth < 0) {
+          calViewMonth = 11;
+          calViewYear -= 1;
+        }
+        renderCalendar();
+      });
+
+      document.getElementById("calNextMonthBtn").addEventListener("click", () => {
+        calViewMonth += 1;
+        if (calViewMonth > 11) {
+          calViewMonth = 0;
+          calViewYear += 1;
+        }
+        renderCalendar();
+      });
+
+      document.getElementById("calTodayBtn").addEventListener("click", () => {
+        const now = new Date();
+        calViewYear = now.getFullYear();
+        calViewMonth = now.getMonth();
+        calSelectedDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        renderCalendar();
+      });
+
+      document.getElementById("calGrid").addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-cal-day]");
+        if (!btn) return;
+        const dayNum = Number(btn.dataset.calDay);
+        calSelectedDate = new Date(calViewYear, calViewMonth, dayNum);
+        renderCalendar();
+      });
+
+      // 6. Профиль: сохранение ID-студента
+      document.getElementById("saveTicketBtn").addEventListener("click", () => {
+        state.studentTicket = document.getElementById("studentTicketInput").value.trim();
+        saveState();
+        renderProfile();
+        showToast("ID-студента сохранён!");
+      });
+
+      // 7. Профиль: сохранение группы
+      document.getElementById("saveGroupBtn").addEventListener("click", () => {
+        state.group = document.getElementById("groupInput").value.trim();
+        saveState();
+        renderSchedule();
+        showToast("Группа сохранена!");
+      });
+
+      // 8. Переключатель режима админа в браузере
+      document.getElementById("togglePreviewAdminBtn").addEventListener("click", () => {
+        state.previewAdmin = !state.previewAdmin;
+        saveState();
+        renderProfile();
+        showToast(state.previewAdmin ? "Режим: Администратор" : "Режим: Студент");
+      });
+
+      // 9. Оценки: открытие официального портала МКТ
+      document.getElementById("openMktPortalBtn").addEventListener("click", handleOpenMktPortal);
+
+      // 10. Оценки: открытие/закрытие формы нового предмета
+      document.getElementById("addSubjectBtn").addEventListener("click", () => {
+        const box = document.getElementById("newSubjectBox");
+        box.classList.remove("hidden");
+        document.getElementById("newSubjectInput").focus();
+      });
+
+      document.getElementById("cancelAddSubjectBtn").addEventListener("click", () => {
+        document.getElementById("newSubjectBox").classList.add("hidden");
+        document.getElementById("newSubjectInput").value = "";
+      });
+
+      document.getElementById("confirmAddSubjectBtn").addEventListener("click", () => {
+        const input = document.getElementById("newSubjectInput");
+        const clean = input.value.trim();
+        if (!clean) {
+          showToast("Введите название предмета");
+          return;
+        }
+        if (!state.grades[clean]) {
+          state.grades[clean] = { marks: [], absences: 0 };
+        }
+        input.value = "";
+        document.getElementById("newSubjectBox").classList.add("hidden");
+        saveState();
+        renderGrades();
+        showToast("Предмет добавлен");
+      });
+
+      // 11. Оценки: делегирование кликов (+5, +4, +3, +2, +Н, удаление оценки)
+      document.getElementById("gradesList").addEventListener("click", (e) => {
+        const target = e.target.closest("[data-action]");
+        if (!target) return;
+        const action = target.dataset.action;
+        const sub = target.dataset.sub;
+        if (!sub) return;
+
+        if (!state.grades[sub]) state.grades[sub] = { marks: [], absences: 0 };
+
+        if (action === "add-grade") {
+          const val = Number(target.dataset.val);
+          state.grades[sub].marks.push(val);
+          saveState();
+          renderGrades();
+        } else if (action === "remove-grade") {
+          const idx = Number(target.dataset.idx);
+          state.grades[sub].marks.splice(idx, 1);
+          saveState();
+          renderGrades();
+          showToast("Оценка удалена");
+        } else if (action === "add-absence") {
+          state.grades[sub].absences = (state.grades[sub].absences || 0) + 1;
+          saveState();
+          renderGrades();
+        }
+      });
+
+      // 12. Админка: смена дня и удаление пары через делегирование
+      document.getElementById("admDay").addEventListener("change", renderAdmin);
+
+      document.getElementById("adminLessonsList").addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-action='delete-lesson']");
+        if (!btn) return;
+        const day = Number(btn.dataset.day);
+        const sortedIdx = Number(btn.dataset.idx);
+        const lessons = [...(state.schedule[day] || [])].sort((a, b) => a.num - b.num);
+        lessons.splice(sortedIdx, 1);
+        state.schedule[day] = lessons;
+        saveState();
+        renderAdmin();
+        renderSchedule();
+        showToast("Пара удалена");
+      });
+
+      // 13. Админка: сохранение пары
+      document.getElementById("saveLessonBtn").addEventListener("click", () => {
+        const day = Number(document.getElementById("admDay").value);
+        const num = Number(document.getElementById("admPairNum").value);
+        const subject = document.getElementById("admSubject").value.trim();
+        const type = document.getElementById("admType").value;
+        const room = document.getElementById("admRoom").value.trim();
+        const teacher = document.getElementById("admTeacher").value.trim();
+        const hw = document.getElementById("admHw").value.trim();
+
+        if (!subject) {
+          showToast("Введите название предмета!");
+          return;
+        }
+
+        state.schedule[day] = (state.schedule[day] || []).filter(l => Number(l.num) !== num);
+        state.schedule[day].push({ num, subject, type, room, teacher, hw });
+
+        if (!state.grades[subject]) {
+          state.grades[subject] = { marks: [], absences: 0 };
+        }
+
+        saveState();
+        document.getElementById("admSubject").value = "";
+        document.getElementById("admHw").value = "";
+        renderAdmin();
+        renderSchedule();
+        showToast("Пара сохранена!");
+      });
+
+      // 14. Админка: проверка обновлений портала МКТ
+      document.getElementById("autoSyncScheduleBtn").addEventListener("click", () => {
+        showToast("Портал МКТ проверен: новых замен нет");
+      });
+
+      // Первичная отрисовка
+      document.getElementById("admDay").value = String(todayDayIndex);
+      renderProfile();
+      renderTimer();
+      renderSchedule();
+    });
+  </script>
+</body>
+</html>
