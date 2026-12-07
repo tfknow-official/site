@@ -1,0 +1,2846 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>МКТ Расписание & Оценки — Telegram Mini App</title>
+  <!-- Подключение Telegram WebApp SDK -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    /* ==========================================
+       КРАСНО-ЧЁРНАЯ ЦВЕТОВАЯ СХЕМА И ПЕРЕМЕННЫЕ
+       ========================================== */
+    :root {
+      --bg: #09090b;
+      --surface: #121215;
+      --surface-2: #1a1a1f;
+      --surface-3: #24242b;
+      --border: #27272a;
+      --text: #fafafa;
+      --text-muted: #a1a1aa;
+      --accent: #ef4444;
+      --accent-dark: #b91c1c;
+      --accent-soft: rgba(239, 68, 68, 0.14);
+      --green: #22c55e;
+      --yellow: #eab308;
+      --orange: #f97316;
+      --radius: 16px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: 88px;
+      line-height: 1.4;
+      user-select: none;
+    }
+
+    .container {
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 16px 14px;
+    }
+
+    .icon {
+      width: 18px;
+      height: 18px;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      fill: none;
+      flex-shrink: 0;
+    }
+
+    .icon-sm {
+      width: 15px;
+      height: 15px;
+    }
+
+    .icon-lg {
+      width: 21px;
+      height: 21px;
+    }
+
+    /* Всплывающее уведомление */
+    .toast {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--surface-3);
+      border: 1px solid rgba(239, 68, 68, 0.55);
+      color: var(--text);
+      padding: 10px 16px;
+      border-radius: 14px;
+      font-size: 13px;
+      font-weight: 600;
+      z-index: 250;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.75);
+      max-width: 90%;
+      text-align: center;
+      animation: fadeSlideDown 0.2s ease-out;
+    }
+
+    @keyframes fadeSlideDown {
+      from { opacity: 0; transform: translate(-50%, -8px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+
+    /* Шапка */
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      gap: 8px;
+    }
+
+    .header-title {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .badge-red {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .badge-green {
+      background: rgba(34, 197, 94, 0.14);
+      color: #4ade80;
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .demo-time-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface-2);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .demo-time-btn:active {
+      transform: scale(0.97);
+    }
+
+    /* Карточка таймера */
+    .timer-card {
+      background: linear-gradient(135deg, rgba(239, 68, 68, 0.22) 0%, rgba(24, 24, 27, 0.96) 100%);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 16px;
+    }
+
+    .timer-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: #fca5a5;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .timer-main {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    .progress-track {
+      height: 6px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--accent);
+      width: 0%;
+      transition: width 0.3s ease;
+      border-radius: 999px;
+    }
+
+    /* Полоска дней недели */
+    .days-strip {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 6px;
+      margin-bottom: 16px;
+    }
+
+    .day-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      border-radius: 12px;
+      padding: 10px 4px;
+      text-align: center;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .day-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(239, 68, 68, 0.35);
+    }
+
+    /* Карточки */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 10px;
+      transition: opacity 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+      position: relative;
+    }
+
+    .card.admin-holdable {
+      cursor: pointer;
+    }
+
+    .card.holding {
+      transform: scale(0.97);
+      border-color: var(--accent);
+    }
+
+    .card.replacement {
+      border-color: rgba(239, 68, 68, 0.65);
+      background: linear-gradient(180deg, rgba(239, 68, 68, 0.08) 0%, var(--surface) 100%);
+    }
+
+    .card.past-lesson {
+      opacity: 0.42;
+      background: #0e0e11;
+      border-color: #1f1f23;
+    }
+
+    .card.past-lesson .lesson-num,
+    .card.past-lesson .lesson-title {
+      color: var(--text-muted);
+    }
+
+    .card.current-lesson {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.25);
+    }
+
+    .card-header-icon {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    .card-header-icon .icon {
+      color: var(--accent);
+    }
+
+    .lesson-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+
+    .lesson-num {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .lesson-time {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .lesson-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .lesson-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 4px 9px;
+      border-radius: 8px;
+    }
+
+    .pill-red {
+      background: var(--accent-soft);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .pill-muted {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .hw-box {
+      margin-top: 10px;
+      padding: 8px 10px;
+      background: var(--surface-2);
+      border-left: 3px solid var(--accent);
+      border-radius: 8px;
+      font-size: 12px;
+      color: #e4e4e7;
+    }
+
+    /* Календарь */
+    .cal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .cal-month-title {
+      font-size: 15px;
+      font-weight: 800;
+      text-transform: capitalize;
+    }
+
+    .cal-nav-btn {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .cal-weekdays {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      text-align: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+    }
+
+    .cal-cell {
+      aspect-ratio: 1;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px solid transparent;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      cursor: pointer;
+      position: relative;
+    }
+
+    .cal-cell.empty {
+      background: transparent;
+      cursor: default;
+    }
+
+    .cal-cell.sunday {
+      color: var(--text-muted);
+      opacity: 0.5;
+    }
+
+    .cal-cell.today {
+      border-color: rgba(239, 68, 68, 0.55);
+    }
+
+    .cal-cell.selected {
+      background: var(--accent);
+      color: #fff;
+      font-weight: 800;
+    }
+
+    .cal-dot {
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    .cal-cell.selected .cal-dot {
+      background: #fff;
+    }
+
+    /* Пустое состояние */
+    .empty-state {
+      text-align: center;
+      padding: 36px 16px;
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+    }
+
+    .empty-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .empty-sub {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: 16px;
+    }
+
+    /* Кнопки и поля */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      padding: 11px 16px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      width: 100%;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    .btn:active {
+      background: var(--accent-dark);
+      transform: scale(0.98);
+    }
+
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    .btn-danger-outline {
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+    }
+
+    .btn-sm {
+      padding: 8px 12px;
+      font-size: 12px;
+      border-radius: 10px;
+      width: auto;
+    }
+
+    .input, .select {
+      width: 100%;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 11px;
+      font-size: 14px;
+      margin-bottom: 10px;
+      outline: none;
+      user-select: text;
+    }
+
+    .input:focus, .select:focus {
+      border-color: var(--accent);
+    }
+
+    .label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 5px;
+    }
+
+    /* Встроенная форма добавления предмета */
+    .inline-box {
+      background: var(--surface-2);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      border-radius: var(--radius);
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+
+    /* Оценки */
+    .stats-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .stat-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 8px;
+      text-align: center;
+    }
+
+    .stat-val {
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--accent);
+    }
+
+    .stat-lbl {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .grade-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 10px 0;
+    }
+
+    .grade-chip {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 13px;
+      cursor: pointer;
+      border: 1px solid transparent;
+    }
+
+    .g-5 { background: rgba(34, 197, 94, 0.18); color: #4ade80; border-color: rgba(34, 197, 94, 0.35); }
+    .g-4 { background: rgba(59, 130, 246, 0.18); color: #60a5fa; border-color: rgba(59, 130, 246, 0.35); }
+    .g-3 { background: rgba(234, 179, 8, 0.18); color: #facc15; border-color: rgba(234, 179, 8, 0.35); }
+    .g-2 { background: rgba(239, 68, 68, 0.18); color: #f87171; border-color: rgba(239, 68, 68, 0.35); }
+
+    .grade-actions {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .add-g-btn {
+      flex: 1;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 7px 0;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .add-g-btn:active {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* Профиль */
+    .profile-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .avatar-circle {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      background: var(--accent-soft);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 17px;
+      flex-shrink: 0;
+    }
+
+    /* Модальные окна / шторки */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(6px);
+      z-index: 100;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 12px;
+    }
+
+    .modal-backdrop.center-modal {
+      align-items: center;
+    }
+
+    .modal-sheet {
+      width: 100%;
+      max-width: 460px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 18px 16px 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+      max-height: 88vh;
+      overflow-y: auto;
+    }
+
+    .group-option-btn {
+      width: 100%;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 14px;
+      padding: 14px 16px;
+      font-size: 16px;
+      font-weight: 800;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+      margin-bottom: 10px;
+    }
+
+    .group-option-btn:active,
+    .group-option-btn.selected {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    /* Нижняя навигация */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(12, 12, 14, 0.94);
+      backdrop-filter: blur(14px);
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-around;
+      padding: 8px 4px 14px;
+      z-index: 50;
+    }
+
+    .nav-btn {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      font-size: 10px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 4px 2px;
+      flex: 1;
+      transition: color 0.15s ease;
+    }
+
+    .nav-btn.active {
+      color: var(--accent);
+    }
+
+    .nav-icon-wrap {
+      width: 32px;
+      height: 24px;
+      border-radius: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s ease;
+    }
+
+    .nav-btn.active .nav-icon-wrap {
+      background: var(--accent-soft);
+    }
+
+    .tab-view {
+      display: none;
+    }
+
+    .tab-view.active {
+      display: block;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .row-between {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hint-text {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .bell-break-row {
+      text-align: center;
+      font-size: 11px;
+      color: var(--text-muted);
+      padding: 4px 0;
+      background: var(--surface-2);
+      border-radius: 6px;
+      margin: 2px 0;
+    }
+
+    /* Слой анимации снега */
+    #snowCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none !important;
+      z-index: 90;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(6px);
+      z-index: 100;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 12px;
+      pointer-events: auto;
+    }
+
+    .modal-backdrop.hidden {
+      pointer-events: none !important;
+    }
+
+    /* Экран блокировки пользователя */
+    .ban-screen {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at top, rgba(239, 68, 68, 0.22), #09090b 65%);
+      z-index: 9999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      text-align: center;
+    }
+
+    .ban-box {
+      max-width: 380px;
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid rgba(239, 68, 68, 0.5);
+      border-radius: 22px;
+      padding: 28px 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85);
+    }
+
+    .ban-icon-circle {
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      background: var(--accent-soft);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      color: var(--accent);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 14px;
+    }
+
+    /* Переключатель (Switch) */
+    .switch-label {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .switch-label input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+      position: absolute;
+    }
+
+    .switch-slider {
+      width: 44px;
+      height: 24px;
+      background: var(--surface-3);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      position: relative;
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .switch-slider::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #fafafa;
+      transition: transform 0.2s ease;
+    }
+
+    .switch-label input:checked + .switch-slider {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .switch-label input:checked + .switch-slider::after {
+      transform: translateX(20px);
+    }
+
+    .live-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #22c55e;
+      margin-right: 5px;
+      box-shadow: 0 0 8px #22c55e;
+      animation: pulseLive 2s infinite;
+    }
+
+    @keyframes pulseLive {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Холст для эффекта снега -->
+  <canvas id="snowCanvas" class="hidden"></canvas>
+
+  <!-- Экран блокировки забаненного пользователя -->
+  <div id="banOverlay" class="ban-screen hidden">
+    <div class="ban-box">
+      <div class="ban-icon-circle">
+        <svg class="icon icon-lg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
+      </div>
+      <div style="font-size: 20px; font-weight: 800; margin-bottom: 8px;">Доступ ограничен</div>
+      <div class="hint-text" style="font-size: 13px; margin-bottom: 12px;" id="banReasonText">
+        Ваш аккаунт заблокирован администратором.
+      </div>
+      <div class="pill" style="justify-content: center; margin-bottom: 8px;">
+        <span>Ваш ID: <b id="bannedUserIdLabel">—</b></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Всплывающее уведомление -->
+  <div id="toast" class="toast hidden"></div>
+
+  <div class="container" id="appMainContainer">
+    <!-- ШАПКА -->
+    <div class="header">
+      <div class="header-title">
+        <span>МКТ</span>
+        <span class="badge-red" id="headerGroupBadge" title="Нажмите, чтобы сменить группу">Выбрать группу</span>
+      </div>
+      <button type="button" class="demo-time-btn" id="demoTimeBtn" title="Переключить время для проверки статуса пар">
+        <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        <span id="demoTimeLabel">Текущее</span>
+      </button>
+    </div>
+
+    <!-- ВКЛАДКА 1: ПАРЫ -->
+    <div id="view-schedule" class="tab-view active">
+      <div class="timer-card">
+        <div class="timer-top">
+          <span id="timerStatus">Загрузка расписания...</span>
+          <span id="timerClock">--:--</span>
+        </div>
+        <div class="timer-main" id="timerDetail">Синхронизация с базой данных</div>
+        <div class="progress-track">
+          <div class="progress-fill" id="timerProgress" style="width: 0%;"></div>
+        </div>
+        <div class="row-between" style="margin-top: 8px; font-size: 11px; color: var(--text-muted);">
+          <span id="liveSyncStatus"><span class="live-dot"></span>Онлайн · автообновление</span>
+          <span id="lastSyncTimeLabel"></span>
+        </div>
+      </div>
+
+      <div class="days-strip" id="daysStrip">
+        <button type="button" class="day-btn active" data-day="0">Пн</button>
+        <button type="button" class="day-btn" data-day="1">Вт</button>
+        <button type="button" class="day-btn" data-day="2">Ср</button>
+        <button type="button" class="day-btn" data-day="3">Чт</button>
+        <button type="button" class="day-btn" data-day="4">Пт</button>
+        <button type="button" class="day-btn" data-day="5">Сб</button>
+      </div>
+
+      <div id="adminHoldHint" class="hint-text hidden" style="margin-bottom: 10px; text-align: center;">
+        Удерживайте карточку пары, чтобы изменить или удалить её
+      </div>
+
+      <div id="scheduleList"></div>
+    </div>
+
+    <!-- ВКЛАДКА 2: КАЛЕНДАРЬ -->
+    <div id="view-calendar" class="tab-view">
+      <div class="card">
+        <div class="cal-header">
+          <button type="button" class="cal-nav-btn" id="calPrevBtn" aria-label="Предыдущий месяц">
+            <svg class="icon icon-sm" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+          </button>
+          <div class="cal-month-title" id="calMonthTitle">Декабрь 2026</div>
+          <button type="button" class="cal-nav-btn" id="calNextBtn" aria-label="Следующий месяц">
+            <svg class="icon icon-sm" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+        </div>
+
+        <div class="cal-weekdays">
+          <div>Пн</div><div>Вт</div><div>Ср</div><div>Чт</div><div>Пт</div><div>Сб</div><div>Вс</div>
+        </div>
+        <div class="cal-grid" id="calGrid"></div>
+      </div>
+
+      <div class="row-between" style="margin: 12px 2px 10px;">
+        <span style="font-weight: 700; font-size: 15px;" id="calSelectedLabel">Выбранная дата</span>
+        <span class="badge-red" id="calDayWeekdayBadge">Понедельник</span>
+      </div>
+
+      <div id="calScheduleList"></div>
+    </div>
+
+    <!-- ВКЛАДКА 3: ЗВОНКИ И ДЗ -->
+    <div id="view-bells" class="tab-view">
+      <div class="card">
+        <div class="card-header-icon">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <span>Звонки (АТ, ПХ, ОП, ПС, ЭС)</span>
+        </div>
+        <div id="bellsList"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header-icon">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          <span>Домашние задания на неделю</span>
+        </div>
+        <div id="hwList"></div>
+      </div>
+    </div>
+
+    <!-- ВКЛАДКА 4: ОЦЕНКИ -->
+    <div id="view-grades" class="tab-view">
+      <div class="card" style="border-color: rgba(239,68,68,0.35);">
+        <div class="row-between" style="margin-bottom: 8px;">
+          <div>
+            <div style="font-weight: 700; font-size: 15px;">Портал оценок МКТ</div>
+            <div class="hint-text" id="mktPortalWindowText">Проверка времени работы (Мск)...</div>
+          </div>
+          <span class="badge-red" id="mktPortalStatusBadge">18:30–06:30</span>
+        </div>
+        <div class="hint-text" style="margin-bottom: 10px;" id="gradesSyncInfo">
+          ID-студента скопируется автоматически при переходе на mkgt.ru
+        </div>
+        <button type="button" class="btn" id="openMktPortalBtn">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+          <span>Открыть оценки на сайте МКТ</span>
+        </button>
+      </div>
+
+      <div class="stats-grid-2">
+        <div class="stat-box">
+          <div class="stat-val" id="avgAllVal">0.00</div>
+          <div class="stat-lbl">Средний балл</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="totalGradesVal" style="color: var(--text);">0</div>
+          <div class="stat-lbl">Всего оценок</div>
+        </div>
+      </div>
+
+      <div class="row-between" style="margin-bottom: 10px;">
+        <span style="font-weight: 700; font-size: 15px;">Калькулятор и трекер</span>
+        <button type="button" class="btn btn-secondary btn-sm" id="addSubjectBtn">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          <span>Предмет</span>
+        </button>
+      </div>
+
+      <div id="newSubjectBox" class="inline-box hidden">
+        <label class="label" for="newSubjectInput">Название нового предмета</label>
+        <input type="text" class="input" id="newSubjectInput" placeholder="Например: Информатика" />
+        <div class="row-between">
+          <button type="button" class="btn btn-sm" id="confirmAddSubjectBtn" style="flex: 1;">Добавить</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="cancelAddSubjectBtn">Отмена</button>
+        </div>
+      </div>
+
+      <div id="gradesList"></div>
+    </div>
+
+    <!-- ВКЛАДКА 5: ПРОФИЛЬ -->
+    <div id="view-profile" class="tab-view">
+      <div class="card">
+        <div class="profile-header">
+          <div class="avatar-circle" id="profileAvatar">СМ</div>
+          <div style="flex: 1; min-width: 0;">
+            <div style="font-size: 17px; font-weight: 800;" id="profileName">Студент МКТ</div>
+            <div class="hint-text" id="profileUsername">@student</div>
+          </div>
+          <span class="badge-red" id="roleBadge">Студент</span>
+        </div>
+
+        <label class="label">Учебная группа</label>
+        <div class="row-between" style="margin-bottom: 12px;">
+          <select class="select" id="profileGroupSelect" style="margin-bottom: 0;"></select>
+          <button type="button" class="btn btn-secondary btn-sm" id="saveGroupBtn" style="padding: 10px 14px;">Сохранить</button>
+        </div>
+
+        <label class="label">ID-студента для портала МКТ</label>
+        <div class="row-between" style="margin-bottom: 14px;">
+          <input type="text" class="input" id="studentTicketInput" placeholder="Ваш ID-студента" style="margin-bottom: 0;" />
+          <button type="button" class="btn btn-sm" id="saveTicketBtn" style="padding: 10px 14px;">Сохранить</button>
+        </div>
+
+        <div class="row-between" style="padding-top: 12px; border-top: 1px solid var(--border);">
+          <div>
+            <div style="font-weight: 700; font-size: 14px;">Снег на экране</div>
+            <div class="hint-text">Анимация падающего снега в приложении</div>
+          </div>
+          <label class="switch-label">
+            <input type="checkbox" id="localSnowToggle" checked />
+            <span class="switch-slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="font-weight: 700; font-size: 14px; margin-bottom: 4px;">Файл приложения для GitHub Pages</div>
+        <div class="hint-text" style="margin-bottom: 10px;">Скачайте готовый файл <code>index.html</code> со всеми настройками для загрузки в репозиторий.</div>
+        <button type="button" class="btn btn-secondary" id="downloadHtmlBtn">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>Скачать index.html</span>
+        </button>
+      </div>
+
+      <div class="card" id="browserPreviewBox">
+        <div style="font-weight: 700; font-size: 14px; margin-bottom: 4px;">Режим проверки в браузере</div>
+        <div class="hint-text" style="margin-bottom: 10px;">Так как приложение открыто вне Telegram, вы можете переключать роль для теста админки.</div>
+        <button type="button" class="btn btn-secondary" id="togglePreviewAdminBtn">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span>Переключить режим Админа</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ВКЛАДКА 6: АДМИНКА -->
+    <div id="view-admin" class="tab-view">
+      <div class="card">
+        <div class="row-between">
+          <div style="font-weight: 700; font-size: 14px;">Облачная база Supabase</div>
+          <span class="badge-green" id="cloudSyncBadge">Подключено</span>
+        </div>
+        <div class="hint-text" style="margin-top: 4px;">Изменения расписания, снега и блокировок обновляются у всех студентов автоматически без перезагрузки.</div>
+      </div>
+
+      <!-- НАСТРОЙКА СНЕГА В АДМИНКЕ -->
+      <div class="card">
+        <div class="row-between">
+          <div>
+            <div style="font-weight: 700; font-size: 15px;">Настройка снега (для всех)</div>
+            <div class="hint-text">Включает или отключает снегопад у всех пользователей</div>
+          </div>
+          <label class="switch-label">
+            <input type="checkbox" id="adminGlobalSnowToggle" checked />
+            <span class="switch-slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <!-- БЛОКИРОВКА ПОЛЬЗОВАТЕЛЕЙ ПО ID -->
+      <div class="card">
+        <div class="card-header-icon">
+          <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
+          <span>Блокировка пользователя по ID</span>
+        </div>
+
+        <label class="label">Telegram ID нарушителя</label>
+        <input type="number" inputmode="numeric" class="input" id="banUserIdInput" placeholder="Например: 987654321" />
+
+        <label class="label">Причина блокировки (необязательно)</label>
+        <input type="text" class="input" id="banReasonInput" placeholder="Например: Спам или нарушение правил" />
+
+        <button type="button" class="btn btn-danger-outline" id="banUserBtn">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
+          <span>Забанить по ID</span>
+        </button>
+
+        <div style="margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border);">
+          <div style="font-size: 13px; font-weight: 700; margin-bottom: 8px;">Заблокированные пользователи</div>
+          <div id="bannedUsersList"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header-icon">
+          <svg class="icon" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          <span>Добавить / изменить пару</span>
+        </div>
+
+        <label class="label">День недели</label>
+        <select class="select" id="admDay">
+          <option value="0">Понедельник</option>
+          <option value="1">Вторник</option>
+          <option value="2">Среда</option>
+          <option value="3">Четверг</option>
+          <option value="4">Пятница</option>
+          <option value="5">Суббота</option>
+        </select>
+
+        <label class="label">Номер пары</label>
+        <select class="select" id="admPairNum"></select>
+
+        <label class="label">Название предмета</label>
+        <input type="text" class="input" id="admSubject" placeholder="Например: МДК.01.01 Техническая эксплуатация" />
+
+        <label class="label">Тип занятия</label>
+        <select class="select" id="admType">
+          <option value="Лекция">Лекция</option>
+          <option value="Практика">Практика</option>
+          <option value="Лабораторная">Лабораторная</option>
+          <option value="Замена">Замена</option>
+        </select>
+
+        <div class="row-between">
+          <div style="flex: 1;">
+            <label class="label">Аудитория</label>
+            <input type="text" class="input" id="admRoom" placeholder="Каб. 304" />
+          </div>
+          <div style="flex: 1;">
+            <label class="label">Преподаватель</label>
+            <input type="text" class="input" id="admTeacher" placeholder="Иванов И.И." />
+          </div>
+        </div>
+
+        <label class="label">Домашнее задание (необязательно)</label>
+        <input type="text" class="input" id="admHw" placeholder="Сделать конспект §4" />
+
+        <button type="button" class="btn" id="saveLessonBtn">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+          <span>Сохранить пару в базу</span>
+        </button>
+      </div>
+
+      <div class="card">
+        <div class="row-between" style="margin-bottom: 8px;">
+          <div class="lesson-title" style="margin-bottom: 0;">Текущие пары выбранного дня</div>
+          <button type="button" class="btn btn-secondary btn-sm" id="refreshCloudBtn">Обновить</button>
+        </div>
+        <div id="adminLessonsList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- МОДАЛЬНОЕ ОКНО 1: ВЫБОР ГРУППЫ ПРИ ПЕРВОМ ВХОДЕ -->
+  <div class="modal-backdrop center-modal hidden" id="groupOnboardingModal">
+    <div class="modal-sheet">
+      <div style="font-size: 19px; font-weight: 800; margin-bottom: 6px;">Добро пожаловать в МКТ</div>
+      <div class="hint-text" style="margin-bottom: 16px;">Выберите вашу учебную группу, чтобы загрузить расписание:</div>
+      <div id="groupModalList"></div>
+    </div>
+  </div>
+
+  <!-- МОДАЛЬНОЕ ОКНО 2: РЕДАКТИРОВАНИЕ / УДАЛЕНИЕ ПАРЫ ПО УДЕРЖАНИЮ -->
+  <div class="modal-backdrop hidden" id="editLessonModal">
+    <div class="modal-sheet">
+      <div class="row-between" style="margin-bottom: 12px;">
+        <div style="font-size: 17px; font-weight: 800;" id="editModalTitle">Управление парой</div>
+        <button type="button" class="btn btn-secondary btn-sm" id="closeEditModalBtn">Закрыть</button>
+      </div>
+
+      <label class="label">Название предмета</label>
+      <input type="text" class="input" id="editSubject" />
+
+      <label class="label">Тип занятия</label>
+      <select class="select" id="editType">
+        <option value="Лекция">Лекция</option>
+        <option value="Практика">Практика</option>
+        <option value="Лабораторная">Лабораторная</option>
+        <option value="Замена">Замена</option>
+      </select>
+
+      <div class="row-between">
+        <div style="flex: 1;">
+          <label class="label">Аудитория</label>
+          <input type="text" class="input" id="editRoom" placeholder="Каб. 304" />
+        </div>
+        <div style="flex: 1;">
+          <label class="label">Преподаватель</label>
+          <input type="text" class="input" id="editTeacher" placeholder="Иванов И.И." />
+        </div>
+      </div>
+
+      <label class="label">Домашнее задание</label>
+      <input type="text" class="input" id="editHw" placeholder="Не задано" />
+
+      <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 6px;">
+        <button type="button" class="btn" id="confirmEditLessonBtn">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+          <span>Сохранить изменения</span>
+        </button>
+        <button type="button" class="btn btn-danger-outline" id="confirmDeleteLessonBtn">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+          <span>Удалить эту пару</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- НИЖНЯЯ НАВИГАЦИЯ -->
+  <nav class="bottom-nav" id="bottomNav">
+    <button type="button" class="nav-btn active" data-tab="schedule">
+      <span class="nav-icon-wrap">
+        <svg class="icon icon-lg" viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+      </span>
+      <span>Пары</span>
+    </button>
+    <button type="button" class="nav-btn" data-tab="calendar">
+      <span class="nav-icon-wrap">
+        <svg class="icon icon-lg" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+      </span>
+      <span>Календарь</span>
+    </button>
+    <button type="button" class="nav-btn" data-tab="bells">
+      <span class="nav-icon-wrap">
+        <svg class="icon icon-lg" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+      </span>
+      <span>Звонки</span>
+    </button>
+    <button type="button" class="nav-btn" data-tab="grades">
+      <span class="nav-icon-wrap">
+        <svg class="icon icon-lg" viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+      </span>
+      <span>Оценки</span>
+    </button>
+    <button type="button" class="nav-btn" data-tab="profile">
+      <span class="nav-icon-wrap">
+        <svg class="icon icon-lg" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+      </span>
+      <span>Профиль</span>
+    </button>
+    <button type="button" class="nav-btn hidden" id="navAdminBtn" data-tab="admin">
+      <span class="nav-icon-wrap">
+        <svg class="icon icon-lg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </span>
+      <span>Админка</span>
+    </button>
+  </nav>
+
+  <script>
+    // ==========================================
+    // НАСТРОЙКИ АДМИНИСТРАТОРОВ (В интерфейсе скрыты)
+    // ==========================================
+    const ADMIN_IDS = [
+      7227900943,
+      1241105347
+    ];
+
+    // ==========================================
+    // СПИСОК ДОСТУПНЫХ ГРУПП
+    // ==========================================
+    const AVAILABLE_GROUPS = [
+      "ТоОПД-319"
+    ];
+
+    // ==========================================
+    // ПОДКЛЮЧЕНИЕ К ОБЩЕЙ БАЗЕ SUPABASE
+    // ==========================================
+    const SUPABASE_URL = "https://buimeeysdbqfxxtunxfa.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_IDUg63oNFOH7uSIbiwQXLw_Z6YhO_70";
+
+    const MKT_PORTAL_URL = "https://mkgt.ru/nauka/otsenki-studenta";
+
+    // Актуальное расписание звонков (Специальности АТ, ПХ, ОП, ПС, ЭС)
+    const BELLS = [
+      { num: 1, pairLabel: "1–2", start: "08:30", end: "10:00", startMin: 8 * 60 + 30, endMin: 10 * 60, breakAfter: "перерыв 10 минут" },
+      { num: 2, pairLabel: "3–4", start: "10:10", end: "11:40", startMin: 10 * 60 + 10, endMin: 11 * 60 + 40, breakAfter: "перерыв 10 минут" },
+      { num: 3, pairLabel: "5–6", start: "11:50", end: "13:20", startMin: 11 * 60 + 50, endMin: 13 * 60 + 20, breakAfter: "перерыв 40 минут (ОБЕД)" },
+      { num: 4, pairLabel: "7–8", start: "14:00", end: "15:30", startMin: 14 * 60, endMin: 15 * 60 + 30, breakAfter: "перерыв 10 минут" },
+      { num: 5, pairLabel: "9–10", start: "15:40", end: "17:10", startMin: 15 * 60 + 40, endMin: 17 * 60 + 10, breakAfter: "перерыв 10 минут" },
+      { num: 6, pairLabel: "11–12", start: "17:20", end: "18:50", startMin: 17 * 60 + 20, endMin: 18 * 60 + 50, breakAfter: "перерыв 10 минут" },
+      { num: 7, pairLabel: "13–14*", start: "19:00", end: "20:30", startMin: 19 * 60, endMin: 20 * 60 + 30, breakAfter: null }
+    ];
+
+    const DAY_NAMES = ["Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота"];
+    const MONTH_NAMES = [
+      "Январь", "Февраль", "Март", "Апрель", "Май", "Июнь",
+      "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"
+    ];
+
+    const DEMO_TIMES = [
+      { label: "Текущее время", min: null },
+      { label: "10:55 (Пара)", min: 10 * 60 + 55 },
+      { label: "13:35 (Обед)", min: 13 * 60 + 35 },
+      { label: "19:15 (Вечер)", min: 19 * 60 + 15 }
+    ];
+
+    const STORAGE_KEY = "mkt_miniapp_state_v11";
+
+    function loadState() {
+      const fallback = {
+        schedule: { 0: [], 1: [], 2: [], 3: [], 4: [], 5: [] },
+        grades: {},
+        group: "",
+        studentTicket: "",
+        previewAdmin: true,
+        localSnowOverride: null, // null = следовать глобальной настройке админа, true/false = личный выбор
+        appConfig: {
+          snowEnabled: true,
+          bannedUsers: [] // массив объектов { id: number, reason: string }
+        }
+      };
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return fallback;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed.schedule !== "object" || Array.isArray(parsed.schedule)) {
+          return fallback;
+        }
+        for (let d = 0; d < 6; d++) {
+          if (!Array.isArray(parsed.schedule[d])) parsed.schedule[d] = [];
+        }
+        if (!parsed.grades || typeof parsed.grades !== "object") parsed.grades = {};
+        if (!parsed.appConfig || typeof parsed.appConfig !== "object") {
+          parsed.appConfig = fallback.appConfig;
+        }
+        if (!Array.isArray(parsed.appConfig.bannedUsers)) {
+          parsed.appConfig.bannedUsers = [];
+        }
+        return { ...fallback, ...parsed };
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    let state = loadState();
+    let isLoadingSchedule = true;
+    let lastCloudFingerprint = "";
+    let realtimeSocket = null;
+    let realtimeHeartbeatTimer = null;
+    let todayWeekdayIdx = (() => {
+      const jsDay = new Date().getDay();
+      return jsDay === 0 ? 0 : jsDay - 1;
+    })();
+    let selectedDay = todayWeekdayIdx;
+    let demoTimeIdx = 0;
+    let tgUser = null;
+    let isTelegramEnv = false;
+
+    const initNow = new Date();
+    let calYear = initNow.getFullYear();
+    let calMonth = initNow.getMonth();
+    let calSelectedDate = new Date(initNow.getFullYear(), initNow.getMonth(), initNow.getDate());
+
+    let editingTarget = null;
+    let holdTimer = null;
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    // Всплывающее уведомление
+    let toastTimer = null;
+    function showToast(message) {
+      const el = document.getElementById("toast");
+      el.textContent = message;
+      el.classList.remove("hidden");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add("hidden");
+      }, 2800);
+    }
+
+    // Безопасное копирование в буфер обмена (для iFrame / Telegram)
+    function copyTextSafe(text) {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.left = "-9999px";
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand("copy");
+        document.body.removeChild(ta);
+        return ok;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function populateSelectors() {
+      const admPairSelect = document.getElementById("admPairNum");
+      admPairSelect.innerHTML = BELLS.map(b =>
+        `<option value="${b.num}">${b.num} пара [${b.pairLabel}] (${b.start} – ${b.end})</option>`
+      ).join("");
+
+      const profileGroupSelect = document.getElementById("profileGroupSelect");
+      profileGroupSelect.innerHTML = AVAILABLE_GROUPS.map(g =>
+        `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`
+      ).join("");
+    }
+
+    // ==========================================
+    // РАБОТА С ОБЛАЧНОЙ БАЗОЙ SUPABASE (РАСПИСАНИЕ + КОНФИГ + БАНЫ)
+    // ==========================================
+    function supabaseHeaders(extra = {}) {
+      return {
+        "apikey": SUPABASE_KEY,
+        "Authorization": `Bearer ${SUPABASE_KEY}`,
+        "Content-Type": "application/json",
+        ...extra
+      };
+    }
+
+    async function saveAppConfigToCloud(newConfig) {
+      const payload = {
+        day: -1,
+        pair_num: 1,
+        subject: "__APP_CONFIG__",
+        type: "config",
+        room: "",
+        teacher: "",
+        hw: JSON.stringify(newConfig)
+      };
+
+      await fetch(
+        `${SUPABASE_URL}/rest/v1/schedule?day=eq.-1&pair_num=eq.1`,
+        {
+          method: "DELETE",
+          headers: supabaseHeaders()
+        }
+      );
+
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/schedule`, {
+        method: "POST",
+        headers: supabaseHeaders({ "Prefer": "return=representation" }),
+        body: JSON.stringify(payload)
+      });
+
+      if (!res.ok) {
+        throw new Error("Не удалось сохранить настройки в облачную базу");
+      }
+    }
+
+    async function fetchScheduleFromCloud(silent = false) {
+      if (!silent) {
+        isLoadingSchedule = true;
+        renderSchedule();
+      }
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/schedule?select=*&order=pair_num.asc`, {
+          headers: supabaseHeaders()
+        });
+        if (!res.ok) throw new Error("Cloud fetch error");
+        const rows = await res.json();
+
+        const nextSchedule = { 0: [], 1: [], 2: [], 3: [], 4: [], 5: [] };
+        let nextConfig = {
+          snowEnabled: true,
+          bannedUsers: []
+        };
+
+        rows.forEach(r => {
+          const d = Number(r.day);
+          if (d === -1 && r.subject === "__APP_CONFIG__") {
+            try {
+              const parsedCfg = JSON.parse(r.hw || "{}");
+              if (typeof parsedCfg.snowEnabled === "boolean") {
+                nextConfig.snowEnabled = parsedCfg.snowEnabled;
+              }
+              if (Array.isArray(parsedCfg.bannedUsers)) {
+                nextConfig.bannedUsers = parsedCfg.bannedUsers;
+              }
+            } catch (e) {}
+            return;
+          }
+          if (d >= 0 && d <= 5) {
+            nextSchedule[d].push({
+              id: r.id,
+              num: Number(r.pair_num),
+              subject: r.subject || "",
+              type: r.type || "Лекция",
+              room: r.room || "",
+              teacher: r.teacher || "",
+              hw: r.hw || ""
+            });
+          }
+        });
+
+        const newFingerprint = JSON.stringify({ s: nextSchedule, c: nextConfig });
+        const hasChanged = newFingerprint !== lastCloudFingerprint;
+        lastCloudFingerprint = newFingerprint;
+
+        state.schedule = nextSchedule;
+        state.appConfig = nextConfig;
+        saveState();
+
+        const badge = document.getElementById("cloudSyncBadge");
+        if (badge) {
+          badge.textContent = "Синхронизировано";
+          badge.className = "badge-green";
+        }
+
+        const liveStatusEl = document.getElementById("liveSyncStatus");
+        if (liveStatusEl) {
+          liveStatusEl.innerHTML = `<span class="live-dot"></span>Онлайн · автообновление`;
+        }
+        const timeEl = document.getElementById("lastSyncTimeLabel");
+        if (timeEl) {
+          const now = new Date();
+          timeEl.textContent = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+        }
+
+        // Проверяем блокировку текущего пользователя при каждом обновлении
+        enforceBanCheck();
+        applySnowSetting();
+
+        if (hasChanged || !silent) {
+          renderSchedule();
+          renderCalendar();
+          renderBellsAndHw();
+          renderAdmin();
+        }
+      } catch (err) {
+        const badge = document.getElementById("cloudSyncBadge");
+        if (badge) {
+          badge.textContent = "Офлайн-кэш";
+          badge.className = "badge-red";
+        }
+        const liveStatusEl = document.getElementById("liveSyncStatus");
+        if (liveStatusEl) {
+          liveStatusEl.textContent = "Офлайн-режим (кэш)";
+        }
+      } finally {
+        if (!silent) {
+          isLoadingSchedule = false;
+          renderSchedule();
+        }
+      }
+    }
+
+    // ==========================================
+    // REALTIME ПОДПИСКА НА ИЗМЕНЕНИЯ SUPABASE (БЕЗ ПЕРЕЗАГРУЗКИ)
+    // ==========================================
+    function connectSupabaseRealtime() {
+      try {
+        if (realtimeSocket) {
+          realtimeSocket.close();
+          realtimeSocket = null;
+        }
+        clearInterval(realtimeHeartbeatTimer);
+
+        const wsUrl = SUPABASE_URL.replace(/^https:/, "wss:") + `/realtime/v1/websocket?apikey=${encodeURIComponent(SUPABASE_KEY)}&vsn=1.0.0`;
+        realtimeSocket = new WebSocket(wsUrl);
+
+        realtimeSocket.onopen = () => {
+          // Подписываемся на любые изменения в таблице public:schedule
+          realtimeSocket.send(JSON.stringify({
+            topic: "realtime:public:schedule",
+            event: "phx_join",
+            payload: {
+              config: {
+                broadcast: { self: false },
+                presence: { key: "" },
+                postgres_changes: [
+                  { event: "*", schema: "public", table: "schedule" }
+                ]
+              }
+            },
+            ref: "1"
+          }));
+
+          realtimeHeartbeatTimer = setInterval(() => {
+            if (realtimeSocket && realtimeSocket.readyState === WebSocket.OPEN) {
+              realtimeSocket.send(JSON.stringify({
+                topic: "phoenix",
+                event: "heartbeat",
+                payload: {},
+                ref: String(Date.now())
+              }));
+            }
+          }, 25000);
+        };
+
+        realtimeSocket.onmessage = (event) => {
+          try {
+            const msg = JSON.parse(event.data);
+            if (msg.event === "postgres_changes") {
+              fetchScheduleFromCloud(true);
+            }
+          } catch (e) {}
+        };
+
+        realtimeSocket.onclose = () => {
+          clearInterval(realtimeHeartbeatTimer);
+          setTimeout(connectSupabaseRealtime, 5000);
+        };
+      } catch (e) {}
+    }
+
+    // ==========================================
+    // ПРОВЕРКА БЛОКИРОВКИ ПОЛЬЗОВАТЕЛЯ
+    // ==========================================
+    function enforceBanCheck() {
+      const banOverlay = document.getElementById("banOverlay");
+      const mainContainer = document.getElementById("appMainContainer");
+      const bottomNav = document.getElementById("bottomNav");
+
+      if (!tgUser || !tgUser.id) return;
+      const myId = Number(tgUser.id);
+
+      // Администраторы из ADMIN_IDS защищены от блокировки
+      if (ADMIN_IDS.includes(myId)) {
+        banOverlay.classList.add("hidden");
+        mainContainer.classList.remove("hidden");
+        bottomNav.classList.remove("hidden");
+        return;
+      }
+
+      const bannedEntry = (state.appConfig.bannedUsers || []).find(u => Number(u.id) === myId);
+      if (bannedEntry) {
+        document.getElementById("bannedUserIdLabel").textContent = String(myId);
+        document.getElementById("banReasonText").textContent = bannedEntry.reason
+          ? `Причина: ${bannedEntry.reason}`
+          : "Ваш аккаунт заблокирован администратором.";
+        banOverlay.classList.remove("hidden");
+        mainContainer.classList.add("hidden");
+        bottomNav.classList.add("hidden");
+      } else {
+        banOverlay.classList.add("hidden");
+        mainContainer.classList.remove("hidden");
+        bottomNav.classList.remove("hidden");
+      }
+    }
+
+    // ==========================================
+    // ЭФФЕКТ НОВОГОДНЕГО СНЕГА (CANVAS)
+    // ==========================================
+    let snowAnimFrame = null;
+    let snowflakes = [];
+
+    function isSnowActive() {
+      if (typeof state.localSnowOverride === "boolean") {
+        return state.localSnowOverride;
+      }
+      return state.appConfig && typeof state.appConfig.snowEnabled === "boolean"
+        ? state.appConfig.snowEnabled
+        : true;
+    }
+
+    function applySnowSetting() {
+      const active = isSnowActive();
+      const canvas = document.getElementById("snowCanvas");
+      const adminToggle = document.getElementById("adminGlobalSnowToggle");
+      const localToggle = document.getElementById("localSnowToggle");
+
+      if (adminToggle) {
+        adminToggle.checked = Boolean(state.appConfig.snowEnabled);
+      }
+      if (localToggle) {
+        localToggle.checked = active;
+      }
+
+      if (active) {
+        canvas.classList.remove("hidden");
+        startSnowAnimation();
+      } else {
+        canvas.classList.add("hidden");
+        stopSnowAnimation();
+      }
+    }
+
+    function startSnowAnimation() {
+      if (snowAnimFrame) return;
+      const canvas = document.getElementById("snowCanvas");
+      const ctx = canvas.getContext("2d");
+
+      const resize = () => {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+      };
+      resize();
+      window.addEventListener("resize", resize);
+
+      const count = Math.min(65, Math.max(30, Math.floor(window.innerWidth / 8)));
+      snowflakes = Array.from({ length: count }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        r: Math.random() * 2.4 + 1.1,
+        speedY: Math.random() * 0.85 + 0.35,
+        speedX: (Math.random() - 0.5) * 0.45,
+        opacity: Math.random() * 0.55 + 0.25
+      }));
+
+      const renderLoop = () => {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        snowflakes.forEach(f => {
+          f.y += f.speedY;
+          f.x += f.speedX;
+          if (f.y > canvas.height) {
+            f.y = -5;
+            f.x = Math.random() * canvas.width;
+          }
+          if (f.x > canvas.width) f.x = 0;
+          if (f.x < 0) f.x = canvas.width;
+
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(255, 255, 255, ${f.opacity})`;
+          ctx.fill();
+        });
+        snowAnimFrame = requestAnimationFrame(renderLoop);
+      };
+
+      snowAnimFrame = requestAnimationFrame(renderLoop);
+    }
+
+    function stopSnowAnimation() {
+      if (snowAnimFrame) {
+        cancelAnimationFrame(snowAnimFrame);
+        snowAnimFrame = null;
+      }
+      const canvas = document.getElementById("snowCanvas");
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+
+    async function upsertLessonInCloud(lessonData) {
+      await fetch(
+        `${SUPABASE_URL}/rest/v1/schedule?day=eq.${lessonData.day}&pair_num=eq.${lessonData.pair_num}`,
+        {
+          method: "DELETE",
+          headers: supabaseHeaders()
+        }
+      );
+
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/schedule`, {
+        method: "POST",
+        headers: supabaseHeaders({ "Prefer": "return=representation" }),
+        body: JSON.stringify(lessonData)
+      });
+
+      if (!res.ok) {
+        throw new Error("Не удалось сохранить в облачную базу");
+      }
+    }
+
+    async function deleteLessonFromCloud(day, pairNum) {
+      const res = await fetch(
+        `${SUPABASE_URL}/rest/v1/schedule?day=eq.${day}&pair_num=eq.${pairNum}`,
+        {
+          method: "DELETE",
+          headers: supabaseHeaders()
+        }
+      );
+      if (!res.ok) {
+        throw new Error("Не удалось удалить из облачной базы");
+      }
+    }
+
+    function getCurrentMinutes() {
+      const preset = DEMO_TIMES[demoTimeIdx];
+      if (preset && preset.min !== null) {
+        return preset.min;
+      }
+      const now = new Date();
+      return now.getHours() * 60 + now.getMinutes();
+    }
+
+    function initTelegram() {
+      if (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initDataUnsafe && window.Telegram.WebApp.initDataUnsafe.user) {
+        const tg = window.Telegram.WebApp;
+        tg.ready();
+        tg.expand();
+        tgUser = tg.initDataUnsafe.user;
+        isTelegramEnv = true;
+      } else {
+        tgUser = { id: 7227900943, first_name: "Студент", last_name: "МКТ", username: "preview_user" };
+        isTelegramEnv = false;
+      }
+    }
+
+    function checkIsAdmin() {
+      if (!isTelegramEnv) return Boolean(state.previewAdmin);
+      return tgUser && ADMIN_IDS.includes(Number(tgUser.id));
+    }
+
+    function switchTab(tabName) {
+      if (tabName === "admin" && !checkIsAdmin()) {
+        tabName = "schedule";
+      }
+      document.querySelectorAll(".tab-view").forEach(v => v.classList.remove("active"));
+      document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+
+      const targetView = document.getElementById("view-" + tabName);
+      const targetBtn = document.querySelector(`.nav-btn[data-tab="${tabName}"]`);
+      if (targetView) targetView.classList.add("active");
+      if (targetBtn) targetBtn.classList.add("active");
+
+      if (tabName === "schedule") renderSchedule();
+      if (tabName === "calendar") renderCalendar();
+      if (tabName === "bells") renderBellsAndHw();
+      if (tabName === "grades") renderGrades();
+      if (tabName === "profile") renderProfile();
+      if (tabName === "admin") renderAdmin();
+    }
+
+    function renderTimer() {
+      const preset = DEMO_TIMES[demoTimeIdx];
+      const nowMin = getCurrentMinutes();
+      const hh = String(Math.floor(nowMin / 60)).padStart(2, "0");
+      const mm = String(nowMin % 60).padStart(2, "0");
+
+      document.getElementById("demoTimeLabel").textContent = preset.min === null ? `${hh}:${mm}` : preset.label;
+      document.getElementById("timerClock").textContent = `${hh}:${mm}`;
+
+      const statusEl = document.getElementById("timerStatus");
+      const detailEl = document.getElementById("timerDetail");
+      const progEl = document.getElementById("timerProgress");
+
+      const activePair = BELLS.find(b => nowMin >= b.startMin && nowMin < b.endMin);
+      if (activePair) {
+        const total = activePair.endMin - activePair.startMin;
+        const passed = nowMin - activePair.startMin;
+        const left = activePair.endMin - nowMin;
+        const pct = Math.min(100, Math.max(0, Math.round((passed / total) * 100)));
+        statusEl.textContent = `Идёт ${activePair.num} пара [${activePair.pairLabel}] (${activePair.start} – ${activePair.end})`;
+        detailEl.textContent = `До конца пары осталось ${left} мин`;
+        progEl.style.width = pct + "%";
+        return;
+      }
+
+      const nextPair = BELLS.find(b => b.startMin > nowMin);
+      if (nextPair) {
+        const wait = nextPair.startMin - nowMin;
+        const isLunch = nowMin >= (13 * 60 + 20) && nowMin < (14 * 60);
+        statusEl.textContent = isLunch ? "Обеденный перерыв (40 мин)" : "Перемена";
+        detailEl.textContent = `До ${nextPair.num} пары [${nextPair.pairLabel}] осталось ${wait} мин`;
+        progEl.style.width = "100%";
+        return;
+      }
+
+      statusEl.textContent = "Учебный день завершён";
+      detailEl.textContent = "Все пары на сегодня закончились";
+      progEl.style.width = "0%";
+    }
+
+    function openEditLessonModal(day, pairNum) {
+      if (!checkIsAdmin()) return;
+      const lesson = (state.schedule[day] || []).find(l => Number(l.num) === Number(pairNum));
+      if (!lesson) return;
+
+      editingTarget = { day: Number(day), pairNum: Number(pairNum) };
+      const bell = BELLS.find(b => b.num === Number(pairNum)) || BELLS[0];
+
+      document.getElementById("editModalTitle").textContent = `${DAY_NAMES[day]} · ${pairNum} пара (${bell.start}–${bell.end})`;
+      document.getElementById("editSubject").value = lesson.subject || "";
+      document.getElementById("editType").value = lesson.type || "Лекция";
+      document.getElementById("editRoom").value = lesson.room || "";
+      document.getElementById("editTeacher").value = lesson.teacher || "";
+      document.getElementById("editHw").value = lesson.hw || "";
+
+      if (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.HapticFeedback) {
+        window.Telegram.WebApp.HapticFeedback.impactOccurred("medium");
+      }
+
+      document.getElementById("editLessonModal").classList.remove("hidden");
+    }
+
+    function closeEditLessonModal() {
+      document.getElementById("editLessonModal").classList.add("hidden");
+      editingTarget = null;
+    }
+
+    function renderSchedule() {
+      const badge = document.getElementById("headerGroupBadge");
+      badge.textContent = state.group ? state.group : "Выбрать группу";
+
+      const admin = checkIsAdmin();
+      const holdHint = document.getElementById("adminHoldHint");
+
+      document.querySelectorAll(".day-btn").forEach(btn => {
+        btn.classList.toggle("active", Number(btn.dataset.day) === selectedDay);
+      });
+
+      const listEl = document.getElementById("scheduleList");
+      const lessons = [...(state.schedule[selectedDay] || [])].sort((a, b) => a.num - b.num);
+
+      if (lessons.length === 0) {
+        holdHint.classList.add("hidden");
+        if (isLoadingSchedule) {
+          listEl.innerHTML = `
+            <div class="empty-state">
+              <div class="empty-title">Загрузка расписания...</div>
+              <div class="empty-sub">Получаем актуальные пары с сервера</div>
+            </div>
+          `;
+          return;
+        }
+
+        const adminHint = admin
+          ? `<button type="button" class="btn" id="emptyAddAdminBtn" style="max-width: 240px;">
+              <svg class="icon icon-sm" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              <span>Добавить пары в админке</span>
+             </button>`
+          : `<div class="hint-text">Староста или администратор ещё не заполнили пары на ${DAY_NAMES[selectedDay].toLowerCase()}.</div>`;
+
+        listEl.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-title">На ${DAY_NAMES[selectedDay].toLowerCase()} пар нет</div>
+            <div class="empty-sub">Расписание пока пустое.</div>
+            ${adminHint}
+          </div>
+        `;
+        const btn = document.getElementById("emptyAddAdminBtn");
+        if (btn) btn.addEventListener("click", () => switchTab("admin"));
+        return;
+      }
+
+      holdHint.classList.toggle("hidden", !admin);
+
+      const doorSvg = `<svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M18 20V6a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v14"/><path d="M2 20h20"/><path d="M14 12v.01"/></svg>`;
+      const userSvg = `<svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`;
+      const nowMin = getCurrentMinutes();
+      const isTodayTab = selectedDay === todayWeekdayIdx;
+
+      listEl.innerHTML = lessons.map(item => {
+        const bell = BELLS.find(b => b.num === Number(item.num)) || BELLS[0];
+        const isRep = item.type === "Замена";
+        const isPast = isTodayTab && nowMin >= bell.endMin;
+        const isCurrent = isTodayTab && nowMin >= bell.startMin && nowMin < bell.endMin;
+
+        let cardClass = "card";
+        if (admin) cardClass += " admin-holdable";
+        if (isPast) cardClass += " past-lesson";
+        else if (isCurrent) cardClass += " current-lesson";
+        if (isRep && !isPast) cardClass += " replacement";
+
+        let statusTag = "";
+        if (isPast) statusTag = `<span class="pill-muted">Прошла</span>`;
+        else if (isCurrent) statusTag = `<span class="pill-red">Идёт сейчас</span>`;
+        else if (isRep) statusTag = `<span class="pill-red">ЗАМЕНА</span>`;
+
+        return `
+          <div class="${cardClass}" data-day="${selectedDay}" data-pair-num="${item.num}">
+            <div class="lesson-top">
+              <span class="lesson-num">${item.num} пара [${bell.pairLabel}] ${statusTag}</span>
+              <span class="lesson-time">${bell.start} – ${bell.end}</span>
+            </div>
+            <div class="lesson-title">${escapeHtml(item.subject)}</div>
+            <div class="lesson-meta">
+              <span class="pill">${escapeHtml(item.type)}</span>
+              ${item.room ? `<span class="pill">${doorSvg}<span>${escapeHtml(item.room)}</span></span>` : ""}
+              ${item.teacher ? `<span class="pill">${userSvg}<span>${escapeHtml(item.teacher)}</span></span>` : ""}
+            </div>
+            ${item.hw ? `<div class="hw-box"><b>ДЗ:</b> ${escapeHtml(item.hw)}</div>` : ""}
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderCalendar() {
+      document.getElementById("calMonthTitle").textContent = `${MONTH_NAMES[calMonth]} ${calYear}`;
+
+      const gridEl = document.getElementById("calGrid");
+      const firstDay = new Date(calYear, calMonth, 1);
+      const startOffset = (firstDay.getDay() + 6) % 7;
+      const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+
+      const today = new Date();
+      const cells = [];
+
+      for (let i = 0; i < startOffset; i++) {
+        cells.push(`<div class="cal-cell empty"></div>`);
+      }
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const cellDate = new Date(calYear, calMonth, d);
+        const wd = (cellDate.getDay() + 6) % 7;
+        const isSunday = wd === 6;
+        const isToday =
+          cellDate.getFullYear() === today.getFullYear() &&
+          cellDate.getMonth() === today.getMonth() &&
+          cellDate.getDate() === today.getDate();
+        const isSelected =
+          cellDate.getFullYear() === calSelectedDate.getFullYear() &&
+          cellDate.getMonth() === calSelectedDate.getMonth() &&
+          cellDate.getDate() === calSelectedDate.getDate();
+
+        const hasLessons = !isSunday && (state.schedule[wd] || []).length > 0;
+
+        let cls = "cal-cell";
+        if (isSunday) cls += " sunday";
+        if (isToday) cls += " today";
+        if (isSelected) cls += " selected";
+
+        cells.push(`
+          <button type="button" class="${cls}" data-cal-day="${d}">
+            <span>${d}</span>
+            ${hasLessons ? `<span class="cal-dot"></span>` : ""}
+          </button>
+        `);
+      }
+
+      gridEl.innerHTML = cells.join("");
+
+      const selWd = (calSelectedDate.getDay() + 6) % 7;
+      const dateStr = calSelectedDate.toLocaleDateString("ru-RU", {
+        day: "numeric",
+        month: "long",
+        year: "numeric"
+      });
+      document.getElementById("calSelectedLabel").textContent = dateStr;
+      document.getElementById("calDayWeekdayBadge").textContent =
+        selWd === 6 ? "Воскресенье" : DAY_NAMES[selWd];
+
+      const calListEl = document.getElementById("calScheduleList");
+      if (selWd === 6) {
+        calListEl.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-title">Воскресенье — выходной</div>
+            <div class="empty-sub">В этот день занятий нет.</div>
+          </div>
+        `;
+        return;
+      }
+
+      const lessons = [...(state.schedule[selWd] || [])].sort((a, b) => a.num - b.num);
+      if (lessons.length === 0) {
+        calListEl.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-title">Занятий не найдено</div>
+            <div class="empty-sub">На ${DAY_NAMES[selWd].toLowerCase()} пары не внесены.</div>
+          </div>
+        `;
+        return;
+      }
+
+      const doorSvg = `<svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M18 20V6a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v14"/><path d="M2 20h20"/><path d="M14 12v.01"/></svg>`;
+      const userSvg = `<svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`;
+
+      calListEl.innerHTML = lessons.map(item => {
+        const bell = BELLS.find(b => b.num === Number(item.num)) || BELLS[0];
+        return `
+          <div class="card">
+            <div class="lesson-top">
+              <span class="lesson-num">${item.num} пара [${bell.pairLabel}]</span>
+              <span class="lesson-time">${bell.start} – ${bell.end}</span>
+            </div>
+            <div class="lesson-title">${escapeHtml(item.subject)}</div>
+            <div class="lesson-meta">
+              <span class="pill">${escapeHtml(item.type)}</span>
+              ${item.room ? `<span class="pill">${doorSvg}<span>${escapeHtml(item.room)}</span></span>` : ""}
+              ${item.teacher ? `<span class="pill">${userSvg}<span>${escapeHtml(item.teacher)}</span></span>` : ""}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderBellsAndHw() {
+      const bellsEl = document.getElementById("bellsList");
+      bellsEl.innerHTML = BELLS.map(b => `
+        <div class="row-between" style="padding: 8px 2px;">
+          <span style="font-weight: 700; color: var(--accent);">${b.pairLabel} (${b.num} пара)</span>
+          <span style="font-weight: 600;">${b.start} – ${b.end}</span>
+        </div>
+        ${b.breakAfter ? `<div class="bell-break-row">${b.breakAfter}</div>` : ""}
+      `).join("");
+
+      const hwItems = [];
+      for (let d = 0; d < 6; d++) {
+        (state.schedule[d] || []).forEach(l => {
+          if (l.hw && l.hw.trim()) {
+            hwItems.push({ day: DAY_NAMES[d], subject: l.subject, hw: l.hw });
+          }
+        });
+      }
+
+      const hwEl = document.getElementById("hwList");
+      if (hwItems.length === 0) {
+        hwEl.innerHTML = `<div class="hint-text">Домашних заданий пока нет. Они появляются автоматически, когда добавлены к парам.</div>`;
+      } else {
+        hwEl.innerHTML = hwItems.map(h => `
+          <div class="hw-box" style="margin-top: 8px;">
+            <div style="font-size: 11px; color: var(--accent); font-weight: 700;">${h.day} · ${escapeHtml(h.subject)}</div>
+            <div>${escapeHtml(h.hw)}</div>
+          </div>
+        `).join("");
+      }
+    }
+
+    function syncSubjectsFromSchedule() {
+      for (let d = 0; d < 6; d++) {
+        (state.schedule[d] || []).forEach(l => {
+          const name = (l.subject || "").trim();
+          if (name && !state.grades[name]) {
+            state.grades[name] = { marks: [] };
+          }
+        });
+      }
+    }
+
+    function calcNeededFives(marks, target) {
+      if (!marks.length) return null;
+      const sum = marks.reduce((a, b) => a + b, 0);
+      const avg = sum / marks.length;
+      if (avg >= target) return 0;
+      const needed = Math.ceil((target * marks.length - sum) / (5 - target));
+      return needed > 0 ? needed : 0;
+    }
+
+    function isMktPortalOpenMsk() {
+      const now = new Date();
+      const utcMs = now.getTime() + now.getTimezoneOffset() * 60000;
+      const mskDate = new Date(utcMs + 3 * 3600000);
+      const mskMin = mskDate.getHours() * 60 + mskDate.getMinutes();
+      return mskMin >= 18 * 60 + 30 || mskMin < 6 * 60 + 30;
+    }
+
+    function renderGrades() {
+      syncSubjectsFromSchedule();
+      saveState();
+
+      const openNow = isMktPortalOpenMsk();
+      const windowText = document.getElementById("mktPortalWindowText");
+      const statusBadge = document.getElementById("mktPortalStatusBadge");
+      const syncInfo = document.getElementById("gradesSyncInfo");
+
+      if (openNow) {
+        windowText.textContent = "Сервер МКТ сейчас открыт (18:30–06:30 Мск)";
+        statusBadge.textContent = "Открыт";
+        statusBadge.className = "badge-green";
+      } else {
+        windowText.textContent = "Дневной перерыв 1С. Доступ откроется в 18:30 Мск";
+        statusBadge.textContent = "Закрыт";
+        statusBadge.className = "badge-red";
+      }
+
+      if (state.studentTicket) {
+        syncInfo.textContent = `ID-студента (${state.studentTicket}) скопируется при нажатии`;
+      } else {
+        syncInfo.textContent = "Укажите ID-студента в «Профиле» для автокопирования";
+      }
+
+      const subjects = Object.keys(state.grades);
+      let allMarks = [];
+
+      subjects.forEach(sub => {
+        const entry = state.grades[sub];
+        allMarks = allMarks.concat(entry.marks || []);
+      });
+
+      const overallAvg = allMarks.length
+        ? (allMarks.reduce((a, b) => a + b, 0) / allMarks.length).toFixed(2)
+        : "0.00";
+
+      document.getElementById("avgAllVal").textContent = overallAvg;
+      document.getElementById("totalGradesVal").textContent = allMarks.length;
+
+      const listEl = document.getElementById("gradesList");
+      if (subjects.length === 0) {
+        listEl.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-title">Нет предметов для подсчёта</div>
+            <div class="empty-sub">Добавьте пары в расписание или нажмите «+ Предмет», чтобы считать средний балл.</div>
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = subjects.map((sub, subIdx) => {
+        const entry = state.grades[sub];
+        const marks = entry.marks || [];
+        const avg = marks.length
+          ? (marks.reduce((a, b) => a + b, 0) / marks.length).toFixed(2)
+          : "—";
+
+        let forecastHtml = "";
+        if (marks.length > 0) {
+          const numAvg = parseFloat(avg);
+          if (numAvg < 3.5) {
+            const need4 = calcNeededFives(marks, 3.5);
+            forecastHtml = `До четвёрки (3.50) нужно пятёрок: <b>${need4}</b>`;
+          } else if (numAvg < 4.5) {
+            const need5 = calcNeededFives(marks, 4.5);
+            forecastHtml = `До пятёрки (4.50) нужно пятёрок: <b>${need5}</b>`;
+          } else {
+            forecastHtml = `Отличный результат! Средний балл на пятёрку.`;
+          }
+        } else {
+          forecastHtml = "Отмечайте полученные оценки для расчёта среднего балла";
+        }
+
+        const chipsHtml = marks.length
+          ? marks.map((m, idx) => `<span class="grade-chip g-${m}" data-action="remove-grade" data-sub-idx="${subIdx}" data-mark-idx="${idx}" title="Нажмите, чтобы удалить">${m}</span>`).join("")
+          : `<span class="hint-text">Оценок пока нет</span>`;
+
+        return `
+          <div class="card">
+            <div class="row-between">
+              <div class="lesson-title" style="margin-bottom: 0;">${escapeHtml(sub)}</div>
+              <span class="badge-red" style="font-size: 13px;">${avg}</span>
+            </div>
+            <div class="grade-chips">${chipsHtml}</div>
+            <div class="hint-text" style="margin-bottom: 8px;">${forecastHtml}</div>
+            <div class="grade-actions">
+              <button type="button" class="add-g-btn" data-action="add-grade" data-sub-idx="${subIdx}" data-val="5">+5</button>
+              <button type="button" class="add-g-btn" data-action="add-grade" data-sub-idx="${subIdx}" data-val="4">+4</button>
+              <button type="button" class="add-g-btn" data-action="add-grade" data-sub-idx="${subIdx}" data-val="3">+3</button>
+              <button type="button" class="add-g-btn" data-action="add-grade" data-sub-idx="${subIdx}" data-val="2">+2</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function handleOpenMktPortal() {
+      if (state.studentTicket) {
+        copyTextSafe(state.studentTicket);
+        showToast(`ID-студента ${state.studentTicket} скопирован! Открываем портал МКТ...`);
+      } else {
+        showToast("Открываем портал оценок МКТ...");
+      }
+
+      setTimeout(() => {
+        if (window.Telegram && window.Telegram.WebApp && typeof window.Telegram.WebApp.openLink === "function") {
+          window.Telegram.WebApp.openLink(MKT_PORTAL_URL);
+        } else {
+          window.open(MKT_PORTAL_URL, "_blank", "noopener,noreferrer");
+        }
+      }, 300);
+    }
+
+    function renderProfile() {
+      const fullName = [tgUser.first_name, tgUser.last_name].filter(Boolean).join(" ") || "Студент МКТ";
+      const initials = [tgUser.first_name, tgUser.last_name]
+        .filter(Boolean)
+        .map(s => s[0].toUpperCase())
+        .join("")
+        .slice(0, 2) || "СМ";
+
+      document.getElementById("profileAvatar").textContent = initials;
+      document.getElementById("profileName").textContent = fullName;
+      document.getElementById("profileUsername").textContent = tgUser.username ? "@" + tgUser.username : "Студент колледжа";
+      document.getElementById("studentTicketInput").value = state.studentTicket || "";
+
+      const groupSelect = document.getElementById("profileGroupSelect");
+      if (state.group && AVAILABLE_GROUPS.includes(state.group)) {
+        groupSelect.value = state.group;
+      }
+
+      const admin = checkIsAdmin();
+      document.getElementById("roleBadge").textContent = admin ? "Администратор" : "Студент";
+      document.getElementById("navAdminBtn").classList.toggle("hidden", !admin);
+
+      const previewBox = document.getElementById("browserPreviewBox");
+      previewBox.classList.toggle("hidden", isTelegramEnv);
+    }
+
+    function renderAdmin() {
+      const day = Number(document.getElementById("admDay").value);
+      const listEl = document.getElementById("adminLessonsList");
+      const lessons = [...(state.schedule[day] || [])].sort((a, b) => a.num - b.num);
+
+      // Синхронизируем состояние переключателя снега в админке
+      const adminSnowEl = document.getElementById("adminGlobalSnowToggle");
+      if (adminSnowEl) {
+        adminSnowEl.checked = Boolean(state.appConfig.snowEnabled);
+      }
+
+      // Рендер списка забаненных пользователей
+      const bannedListEl = document.getElementById("bannedUsersList");
+      if (bannedListEl) {
+        const banned = state.appConfig.bannedUsers || [];
+        if (banned.length === 0) {
+          bannedListEl.innerHTML = `<div class="hint-text">Заблокированных пользователей нет.</div>`;
+        } else {
+          bannedListEl.innerHTML = banned.map(u => `
+            <div class="row-between" style="padding: 8px 0; border-bottom: 1px solid var(--border);">
+              <div>
+                <div style="font-weight: 700; font-size: 13px;">ID: ${escapeHtml(String(u.id))}</div>
+                <div class="hint-text">${u.reason ? escapeHtml(u.reason) : "Без указания причины"}</div>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" data-action="unban-user" data-ban-id="${escapeHtml(String(u.id))}">Разбанить</button>
+            </div>
+          `).join("");
+        }
+      }
+
+      if (lessons.length === 0) {
+        listEl.innerHTML = `<div class="hint-text">На этот день пар пока не добавлено.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = lessons.map((l) => `
+        <div class="row-between" style="padding: 10px 0; border-bottom: 1px solid var(--border);">
+          <div>
+            <div style="font-weight: 700; font-size: 14px;">${l.num} пара · ${escapeHtml(l.subject)}</div>
+            <div class="hint-text">${escapeHtml(l.type)} ${l.room ? "· " + escapeHtml(l.room) : ""}</div>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" style="color: var(--accent);" data-action="delete-lesson" data-day="${day}" data-pair-num="${l.num}">Удалить</button>
+        </div>
+      `).join("");
+    }
+
+    function downloadStandaloneHtml() {
+      try {
+        const htmlContent = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+        const blob = new Blob([htmlContent], { type: "text/html;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "index.html";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast("Файл index.html скачивается...");
+      } catch (e) {
+        showToast("Не удалось скачать файл автоматически");
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      initTelegram();
+      populateSelectors();
+
+      // Если группа ещё не выбрана — показываем стартовое окно выбора группы
+      if (!state.group) {
+        openGroupOnboardingModal();
+      }
+
+      document.getElementById("headerGroupBadge").addEventListener("click", () => {
+        openGroupOnboardingModal();
+      });
+
+      document.getElementById("groupModalList").addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-select-group]");
+        if (!btn) return;
+        state.group = btn.dataset.selectGroup;
+        saveState();
+        closeGroupOnboardingModal();
+        renderSchedule();
+        renderProfile();
+        showToast(`Выбрана группа ${state.group}`);
+      });
+
+      // Удержание (long-press) на карточке пары для админов
+      const scheduleListEl = document.getElementById("scheduleList");
+      const cancelHold = () => {
+        if (holdTimer) {
+          clearTimeout(holdTimer);
+          holdTimer = null;
+        }
+        document.querySelectorAll(".card.holding").forEach(c => c.classList.remove("holding"));
+      };
+
+      scheduleListEl.addEventListener("pointerdown", (e) => {
+        if (!checkIsAdmin()) return;
+        const card = e.target.closest(".card.admin-holdable");
+        if (!card) return;
+        cancelHold();
+        card.classList.add("holding");
+        const day = Number(card.dataset.day);
+        const pairNum = Number(card.dataset.pairNum);
+        holdTimer = setTimeout(() => {
+          card.classList.remove("holding");
+          openEditLessonModal(day, pairNum);
+          holdTimer = null;
+        }, 500);
+      });
+
+      scheduleListEl.addEventListener("pointerup", cancelHold);
+      scheduleListEl.addEventListener("pointerleave", cancelHold);
+      scheduleListEl.addEventListener("pointercancel", cancelHold);
+      scheduleListEl.addEventListener("contextmenu", (e) => {
+        if (checkIsAdmin() && e.target.closest(".card.admin-holdable")) {
+          e.preventDefault();
+        }
+      });
+
+      // Кнопки модального окна редактирования пары
+      document.getElementById("closeEditModalBtn").addEventListener("click", closeEditLessonModal);
+
+      document.getElementById("confirmEditLessonBtn").addEventListener("click", async () => {
+        if (!editingTarget) return;
+        const subject = document.getElementById("editSubject").value.trim();
+        const type = document.getElementById("editType").value;
+        const room = document.getElementById("editRoom").value.trim();
+        const teacher = document.getElementById("editTeacher").value.trim();
+        const hw = document.getElementById("editHw").value.trim();
+
+        if (!subject) {
+          showToast("Введите название предмета!");
+          return;
+        }
+
+        const btn = document.getElementById("confirmEditLessonBtn");
+        btn.disabled = true;
+        try {
+          await upsertLessonInCloud({
+            day: editingTarget.day,
+            pair_num: editingTarget.pairNum,
+            subject,
+            type,
+            room,
+            teacher,
+            hw
+          });
+          closeEditLessonModal();
+          await fetchScheduleFromCloud();
+          showToast("Изменения сохранены в базе!");
+        } catch (err) {
+          showToast("Ошибка при обновлении пары в облаке");
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      document.getElementById("confirmDeleteLessonBtn").addEventListener("click", async () => {
+        if (!editingTarget) return;
+        const btn = document.getElementById("confirmDeleteLessonBtn");
+        btn.disabled = true;
+        try {
+          await deleteLessonFromCloud(editingTarget.day, editingTarget.pairNum);
+          closeEditLessonModal();
+          await fetchScheduleFromCloud();
+          showToast("Пара удалена");
+        } catch (err) {
+          showToast("Ошибка при удалении пары из облака");
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      document.getElementById("bottomNav").addEventListener("click", (e) => {
+        const btn = e.target.closest(".nav-btn");
+        if (!btn) return;
+        switchTab(btn.dataset.tab);
+      });
+
+      document.getElementById("daysStrip").addEventListener("click", (e) => {
+        const btn = e.target.closest(".day-btn");
+        if (!btn) return;
+        selectedDay = Number(btn.dataset.day);
+        renderSchedule();
+      });
+
+      document.getElementById("demoTimeBtn").addEventListener("click", () => {
+        demoTimeIdx = (demoTimeIdx + 1) % DEMO_TIMES.length;
+        renderTimer();
+        renderSchedule();
+      });
+
+      document.getElementById("calPrevBtn").addEventListener("click", () => {
+        calMonth--;
+        if (calMonth < 0) {
+          calMonth = 11;
+          calYear--;
+        }
+        renderCalendar();
+      });
+
+      document.getElementById("calNextBtn").addEventListener("click", () => {
+        calMonth++;
+        if (calMonth > 11) {
+          calMonth = 0;
+          calYear++;
+        }
+        renderCalendar();
+      });
+
+      document.getElementById("calGrid").addEventListener("click", (e) => {
+        const cell = e.target.closest("[data-cal-day]");
+        if (!cell) return;
+        const d = Number(cell.dataset.calDay);
+        calSelectedDate = new Date(calYear, calMonth, d);
+        renderCalendar();
+      });
+
+      document.getElementById("saveTicketBtn").addEventListener("click", () => {
+        state.studentTicket = document.getElementById("studentTicketInput").value.trim();
+        saveState();
+        renderProfile();
+        showToast("ID-студента сохранён!");
+      });
+
+      document.getElementById("saveGroupBtn").addEventListener("click", () => {
+        state.group = document.getElementById("profileGroupSelect").value;
+        saveState();
+        renderSchedule();
+        showToast("Группа сохранена!");
+      });
+
+      document.getElementById("downloadHtmlBtn").addEventListener("click", downloadStandaloneHtml);
+
+      // Локальный переключатель снега в Профиле
+      document.getElementById("localSnowToggle").addEventListener("change", (e) => {
+        state.localSnowOverride = e.target.checked;
+        saveState();
+        applySnowSetting();
+        showToast(e.target.checked ? "Снег включён" : "Снег выключен");
+      });
+
+      // Глобальный переключатель снега в Админке (синхронизируется через Supabase)
+      document.getElementById("adminGlobalSnowToggle").addEventListener("change", async (e) => {
+        const enabled = e.target.checked;
+        const nextConfig = {
+          ...state.appConfig,
+          snowEnabled: enabled
+        };
+        state.appConfig = nextConfig;
+        state.localSnowOverride = null;
+        saveState();
+        applySnowSetting();
+
+        try {
+          await saveAppConfigToCloud(nextConfig);
+          await fetchScheduleFromCloud(true);
+          showToast(enabled ? "Снег включён для всех пользователей" : "Снег отключён для всех");
+        } catch (err) {
+          showToast("Ошибка сохранения настройки снега в базу");
+        }
+      });
+
+      // Бан пользователя по Telegram ID
+      document.getElementById("banUserBtn").addEventListener("click", async () => {
+        const rawId = document.getElementById("banUserIdInput").value.trim();
+        const reason = document.getElementById("banReasonInput").value.trim();
+        const targetId = Number(rawId);
+
+        if (!rawId || !Number.isFinite(targetId) || targetId <= 0) {
+          showToast("Введите корректный числовой Telegram ID!");
+          return;
+        }
+
+        if (ADMIN_IDS.includes(targetId)) {
+          showToast("Нельзя заблокировать администратора!");
+          return;
+        }
+
+        const btn = document.getElementById("banUserBtn");
+        btn.disabled = true;
+
+        try {
+          const existing = (state.appConfig.bannedUsers || []).filter(u => Number(u.id) !== targetId);
+          existing.push({ id: targetId, reason });
+          const nextConfig = {
+            ...state.appConfig,
+            bannedUsers: existing
+          };
+          await saveAppConfigToCloud(nextConfig);
+          document.getElementById("banUserIdInput").value = "";
+          document.getElementById("banReasonInput").value = "";
+          await fetchScheduleFromCloud(true);
+          showToast(`Пользователь ${targetId} заблокирован!`);
+        } catch (err) {
+          showToast("Ошибка сохранения блокировки в Supabase");
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      // Разбан пользователя по ID
+      document.getElementById("bannedUsersList").addEventListener("click", async (e) => {
+        const btn = e.target.closest("[data-action='unban-user']");
+        if (!btn) return;
+        const banId = Number(btn.dataset.banId);
+        btn.disabled = true;
+        btn.textContent = "...";
+
+        try {
+          const nextBanned = (state.appConfig.bannedUsers || []).filter(u => Number(u.id) !== banId);
+          const nextConfig = {
+            ...state.appConfig,
+            bannedUsers: nextBanned
+          };
+          await saveAppConfigToCloud(nextConfig);
+          await fetchScheduleFromCloud(true);
+          showToast(`Пользователь ${banId} разблокирован`);
+        } catch (err) {
+          showToast("Ошибка при разблокировке");
+          btn.disabled = false;
+          btn.textContent = "Разбанить";
+        }
+      });
+
+      document.getElementById("togglePreviewAdminBtn").addEventListener("click", () => {
+        state.previewAdmin = !state.previewAdmin;
+        saveState();
+        renderProfile();
+        renderSchedule();
+        showToast(state.previewAdmin ? "Режим: Администратор" : "Режим: Студент");
+      });
+
+      document.getElementById("openMktPortalBtn").addEventListener("click", handleOpenMktPortal);
+
+      // Встроенная форма добавления нового предмета (без prompt)
+      document.getElementById("addSubjectBtn").addEventListener("click", () => {
+        const box = document.getElementById("newSubjectBox");
+        box.classList.remove("hidden");
+        document.getElementById("newSubjectInput").focus();
+      });
+
+      document.getElementById("cancelAddSubjectBtn").addEventListener("click", () => {
+        document.getElementById("newSubjectBox").classList.add("hidden");
+        document.getElementById("newSubjectInput").value = "";
+      });
+
+      document.getElementById("confirmAddSubjectBtn").addEventListener("click", () => {
+        const input = document.getElementById("newSubjectInput");
+        const clean = input.value.trim();
+        if (!clean) {
+          showToast("Введите название предмета");
+          return;
+        }
+        if (!state.grades[clean]) state.grades[clean] = { marks: [] };
+        input.value = "";
+        document.getElementById("newSubjectBox").classList.add("hidden");
+        saveState();
+        renderGrades();
+        showToast("Предмет добавлен");
+      });
+
+      document.getElementById("gradesList").addEventListener("click", (e) => {
+        const target = e.target.closest("[data-action]");
+        if (!target) return;
+        const action = target.dataset.action;
+        const subIdx = Number(target.dataset.subIdx);
+        const subjects = Object.keys(state.grades);
+        const sub = subjects[subIdx];
+        if (!sub) return;
+
+        if (action === "add-grade") {
+          const val = Number(target.dataset.val);
+          state.grades[sub].marks.push(val);
+          saveState();
+          renderGrades();
+        } else if (action === "remove-grade") {
+          const markIdx = Number(target.dataset.markIdx);
+          state.grades[sub].marks.splice(markIdx, 1);
+          saveState();
+          renderGrades();
+          showToast("Оценка удалена");
+        }
+      });
+
+      document.getElementById("admDay").addEventListener("change", renderAdmin);
+
+      document.getElementById("refreshCloudBtn").addEventListener("click", () => {
+        fetchScheduleFromCloud();
+        showToast("Обновляем расписание из базы...");
+      });
+
+      document.getElementById("adminLessonsList").addEventListener("click", async (e) => {
+        const btn = e.target.closest("[data-action='delete-lesson']");
+        if (!btn) return;
+        const day = Number(btn.dataset.day);
+        const pairNum = Number(btn.dataset.pairNum);
+        btn.disabled = true;
+        btn.textContent = "...";
+        try {
+          await deleteLessonFromCloud(day, pairNum);
+          await fetchScheduleFromCloud();
+          showToast("Пара удалена");
+        } catch (err) {
+          showToast("Ошибка удаления из облачной базы");
+          btn.disabled = false;
+          btn.textContent = "Удалить";
+        }
+      });
+
+      document.getElementById("saveLessonBtn").addEventListener("click", async () => {
+        const btn = document.getElementById("saveLessonBtn");
+        const day = Number(document.getElementById("admDay").value);
+        const pairNum = Number(document.getElementById("admPairNum").value);
+        const subject = document.getElementById("admSubject").value.trim();
+        const type = document.getElementById("admType").value;
+        const room = document.getElementById("admRoom").value.trim();
+        const teacher = document.getElementById("admTeacher").value.trim();
+        const hw = document.getElementById("admHw").value.trim();
+
+        if (!subject) {
+          showToast("Введите название предмета!");
+          return;
+        }
+
+        btn.disabled = true;
+        const prevHtml = btn.innerHTML;
+        btn.innerHTML = `<span>Сохранение в базу...</span>`;
+
+        try {
+          await upsertLessonInCloud({
+            day,
+            pair_num: pairNum,
+            subject,
+            type,
+            room,
+            teacher,
+            hw
+          });
+
+          if (!state.grades[subject]) {
+            state.grades[subject] = { marks: [] };
+            saveState();
+          }
+
+          document.getElementById("admSubject").value = "";
+          document.getElementById("admHw").value = "";
+          await fetchScheduleFromCloud();
+          showToast("Пара сохранена и видна всей группе!");
+        } catch (err) {
+          showToast("Ошибка сохранения в Supabase");
+        } finally {
+          btn.disabled = false;
+          btn.innerHTML = prevHtml;
+        }
+      });
+
+      document.getElementById("admDay").value = String(todayWeekdayIdx);
+      enforceBanCheck();
+      applySnowSetting();
+      renderProfile();
+      renderTimer();
+      renderSchedule();
+      fetchScheduleFromCloud(false);
+      connectSupabaseRealtime();
+
+      // Фоновая автосинхронизация каждые 4 секунды (без перезагрузки страницы)
+      setInterval(() => {
+        if (!document.hidden) {
+          fetchScheduleFromCloud(true);
+        }
+      }, 4000);
+
+      // Мгновенная синхронизация при возврате во вкладку или разворачивании Telegram
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) {
+          fetchScheduleFromCloud(true);
+        }
+      });
+      window.addEventListener("focus", () => {
+        fetchScheduleFromCloud(true);
+      });
+    });
+  </script>
+</body>
+</html>
